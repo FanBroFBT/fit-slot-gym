@@ -1,4 +1,6 @@
 from datetime import date, datetime, timedelta
+import re
+import unicodedata
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -17,22 +19,14 @@ from . import services, ai_coach
 from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer
 from .permissions import IsAdminRole, IsMemberRole, role_of
 from .serializers import BookingSerializer, MemberSerializer, NotificationSerializer, ReviewSerializer, TrainerSerializer, TransactionSerializer
-from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer, TrainerCertificate
-from .permissions import IsAdminRole, IsMemberRole, IsTrainerRole, role_of
-from .serializers import (BookingSerializer, CertificateSerializer, MemberSerializer, NotificationSerializer, ReviewSerializer, TrainerSerializer, TrainerSelfUpdateSerializer, TransactionSerializer)
-from .permissions import IsAdminRole, IsMemberOrTrainerRole, IsMemberRole, IsTrainerRole, role_of
+
+
 def auth_payload(user):
     token, _ = Token.objects.get_or_create(user=user)
     profile = user.profile
-    if profile.member:
-        name = profile.member.full_name
-    elif profile.trainer:
-        name = profile.trainer.full_name
-    else:
-        name = "Administrator"
+    name = profile.member.full_name if profile.member else "Administrator"
     return {"token": token.key, "role": profile.role, "name": name,
-            "member_id": profile.member_id,
-            "trainer_id": profile.trainer_id if profile.trainer else None}
+            "member_id": profile.member_id}
 
 
 def error(code, message, http_status, **extra):
@@ -45,8 +39,7 @@ class LoginView(APIView):
     throttle_classes = [ScopedRateThrottle]
 
     def post(self, request):
-        email = str(request.data.get("email", "")).strip().lower()
-        user = authenticate(username=email, password=request.data.get("password", ""))
+        user = authenticate(username=request.data.get("email", ""), password=request.data.get("password", ""))
         if not user or not hasattr(user, "profile"):
             return error("invalid_credentials", "Wrong email or password.", 401)
         return Response(auth_payload(user))
@@ -62,6 +55,17 @@ class RegisterView(APIView):
         phone = str(request.data.get("phone", "")).strip()
         if not (email and name and phone) or "@" not in email:
             return error("invalid_data", "Name, phone and a valid email are required.", 422)
+        # Validate at the API boundary as well as in the sign-up form.
+        parts = name.split()
+        def valid_name_part(part):
+            return (bool(part) and all(unicodedata.category(ch).startswith(('L', 'M'))
+                    or ch in "-'\u2019" for ch in part)
+                    and unicodedata.category(part[0]).startswith('L')
+                    and unicodedata.category(part[-1]).startswith('L'))
+        if len(parts) < 2 or not all(valid_name_part(part) for part in parts):
+            return error('invalid_data', 'Enter a valid first and last name.', 422)
+        if not re.fullmatch(r'\+[1-9]\d{7,14}', phone):
+            return error('invalid_data', 'Enter a valid international phone number.', 422)
         try:
             validate_password(password, user=User(username=email, email=email, first_name=name))
         except DjangoValidationError as exc:
@@ -369,7 +373,7 @@ class ProfileView(APIView):
 
 
 class ChangePasswordView(APIView):
-    permission_classes = [IsMemberOrTrainerRole]
+    permission_classes = [IsMemberRole]
     def post(self, request):
         old = request.data.get('old_password', '')
         new = request.data.get('new_password', '')
@@ -385,93 +389,3 @@ class ChangePasswordView(APIView):
         request.user.set_password(new)
         request.user.save(update_fields=['password'])
         return Response({'message': 'Password updated successfully.'})
-
-class AdminCreateTrainerAccountView(APIView):
-    """Admin issues a login for an existing Trainer record."""
-    permission_classes = [IsAdminRole]
-
-    def post(self, request, trainer_id):
-        trainer = get_object_or_404(Trainer, pk=trainer_id)
-        if hasattr(trainer, 'profile'):
-            return error('already_has_account', 'This trainer already has a login.', 409)
-        email = str(request.data.get('email', '')).strip().lower()
-        password = str(request.data.get('password', ''))
-        if '@' not in email:
-            return error('invalid_data', 'Valid email is required.', 422)
-        if User.objects.filter(username=email).exists():
-            return error('email_taken', 'This email is already registered.', 409)
-        try:
-            validate_password(password, user=User(username=email, email=email))
-        except DjangoValidationError as exc:
-            return error('weak_password', exc.messages[0], 422)
-        user = User.objects.create_user(username=email, email=email, password=password)
-        Profile.objects.create(user=user, role='trainer', trainer=trainer)
-        return Response({'message': 'Trainer account created.'}, status=201)
-
-
-class TrainerMeView(APIView):
-    permission_classes = [IsTrainerRole]
-
-    def get(self, request):
-        return Response(TrainerSerializer(request.user.profile.trainer).data)
-
-    def patch(self, request):
-        trainer = request.user.profile.trainer
-        serializer = TrainerSelfUpdateSerializer(trainer, data=request.data, partial=True)
-        if not serializer.is_valid():
-            return error('invalid_data', str(serializer.errors), 422)
-        serializer.save()
-        return Response(TrainerSerializer(trainer).data)
-
-
-class TrainerCertificatesView(APIView):
-    permission_classes = [IsTrainerRole]
-
-    def get(self, request):
-        trainer = request.user.profile.trainer
-        return Response(CertificateSerializer(trainer.certificates.all(), many=True).data)
-
-    def post(self, request):
-        trainer = request.user.profile.trainer
-        serializer = CertificateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return error('invalid_data', str(serializer.errors), 422)
-        serializer.save(trainer=trainer)
-        return Response(CertificateSerializer(trainer.certificates.all(), many=True).data, status=201)
-
-
-class TrainerCertificateDeleteView(APIView):
-    permission_classes = [IsTrainerRole]
-
-    def delete(self, request, cert_id):
-        trainer = request.user.profile.trainer
-        cert = get_object_or_404(TrainerCertificate, pk=cert_id, trainer=trainer)
-        cert.delete()
-        return Response(status=204)
-
-
-class TrainerMyBookingsView(APIView):
-    permission_classes = [IsTrainerRole]
-
-    def get(self, request):
-        qs = (Booking.objects.filter(trainer=request.user.profile.trainer)
-              .select_related('trainer', 'member', 'payment').order_by('-session_start'))
-        return Response(BookingSerializer(qs, many=True).data)
-
-from rest_framework.parsers import MultiPartParser, FormParser
-
-class TrainerCertificatesView(APIView):
-    permission_classes = [IsTrainerRole]
-    parser_classes = [MultiPartParser, FormParser]
-
-    def get(self, request):
-        trainer = request.user.profile.trainer
-        return Response(CertificateSerializer(trainer.certificates.all(), many=True, context={'request': request}).data)
-
-    def post(self, request):
-        trainer = request.user.profile.trainer
-        serializer = CertificateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return error('invalid_data', str(serializer.errors), 422)
-        serializer.save(trainer=trainer)
-        return Response(CertificateSerializer(trainer.certificates.all(), many=True, context={'request': request}).data, status=201)

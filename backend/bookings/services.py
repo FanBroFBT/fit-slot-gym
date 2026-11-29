@@ -125,7 +125,8 @@ def create_booking(member, trainer, start, method='Card', simulate_payment_failu
     Trainer.objects.select_for_update().get(pk=trainer.pk)
     member = Member.objects.select_for_update().get(pk=member.pk)
     if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
+        raise BookingError('membership_inactive', 'Membership is inactive.', 403,
+                           {'membership_status': member.membership_status})
     _validate_time(trainer, start)
     price = GROUP_PRICE if training_type == 'group' else SESSION_PRICE
     if method == 'Membership' and not member.has_subscription(start.date()):
@@ -231,7 +232,8 @@ def buy_subscription(member, plan_key):
         raise BookingError('invalid_data', 'Unknown subscription plan.', 422)
     member = Member.objects.select_for_update().get(pk=member.pk)
     if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
+        raise BookingError('membership_inactive', 'Membership is inactive.', 403,
+                           {'membership_status': member.membership_status})
     if member.balance_kzt < plan['price']:
         raise BookingError('insufficient_funds', 'Not enough money in wallet.', 402)
     today = now_local().date()

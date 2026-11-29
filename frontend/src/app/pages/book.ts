@@ -135,7 +135,18 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
         <label class="row" style="margin-top:14px"><input type="checkbox" style="width:auto" [(ngModel)]="simulateFailure" />
           Demo: simulate payment failure (booking must be rolled back)</label>
         @if (error(); as e) {
-          <div class="alert alert-error mt-s"><b>{{ e.message }}</b>
+          <div class="alert alert-error mt-s" role="alert" aria-live="assertive">
+            @if (e.error === 'membership_inactive' && e.membership_status === 'Frozen') {
+              <b>Your membership is frozen.</b>
+              <p>Please contact support to reactivate your membership before booking.</p>
+              <a class="btn mt-s" routerLink="/profile">View profile ↗</a>
+            } @else if (e.error === 'membership_inactive' && e.membership_status === 'Expired') {
+              <b>Your membership has expired.</b>
+              <p>Please contact support to renew your membership before booking.</p>
+              <a class="btn mt-s" routerLink="/wallet">View membership options ↗</a>
+            } @else {
+              <b>{{ e.message }}</b>
+            }
             @if (e.alternatives?.length) {
               <div class="row mt-s">Free times:
                 @for (a of e.alternatives; track a) { <button class="chip" (click)="useAlternative(a)">{{ a }}</button> }
@@ -394,7 +405,7 @@ export class BookComponent implements OnInit, OnDestroy {
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
         this.error.set((e.error as ApiError)?.message ? e.error as ApiError : { error: 'network', message: 'Server is not reachable.' });
-        this.time.set(null); this.loadSlots();
+        // Keep the selected slot and checkout visible so the user can read the error.
       }
     });
   }

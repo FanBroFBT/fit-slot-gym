@@ -36,8 +36,13 @@ import { ThemeService } from '../core/theme.service';
       </div>
       <form (ngSubmit)="submit()">
         @if (mode() === 'register') {
-          <label for="n">Full name</label><input id="n" name="n" [(ngModel)]="fullName" required autocomplete="name" />
-          <label for="p">Phone</label><input id="p" name="p" [(ngModel)]="phone" required autocomplete="tel" />
+          <label for="first">First name</label><input id="first" name="first" [(ngModel)]="firstName" required autocomplete="given-name" maxlength="50" />
+          <label for="last">Last name</label><input id="last" name="last" [(ngModel)]="lastName" required autocomplete="family-name" maxlength="50" />
+          <label for="country">Country / calling code</label>
+          <select id="country" name="country" [(ngModel)]="countryCode">
+            @for (country of countries; track country.code) { <option [value]="country.code">{{country.name}} ({{country.code}})</option> }
+          </select>
+          <label for="p">Phone number (without country code)</label><input id="p" name="p" [(ngModel)]="phone" required autocomplete="tel-national" inputmode="numeric" />
         }
         <label for="e">Email</label><input id="e" name="e" type="email" [(ngModel)]="email" required autocomplete="username" />
         <label for="pw">Password</label><input id="pw" name="pw" type="password" [(ngModel)]="password" required [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" />
@@ -80,16 +85,35 @@ export class LoginComponent {
   private toast = inject(ToastService);
   themeSvc = inject(ThemeService);
   mode = signal<'login' | 'register'>('login');
-  email = ''; password = ''; fullName = ''; phone = '';
+  email = ''; password = ''; firstName = ''; lastName = ''; phone = ''; countryCode = '+7';
+  readonly countries = [
+    {name:'Kazakhstan',code:'+7',lengths:[10]}, {name:'South Korea',code:'+82',lengths:[9,10]},
+    {name:'United States / Canada',code:'+1',lengths:[10]}, {name:'United Kingdom',code:'+44',lengths:[10]},
+    {name:'Germany',code:'+49',lengths:[10,11]}, {name:'France',code:'+33',lengths:[9]},
+    {name:'India',code:'+91',lengths:[10]}, {name:'Türkiye',code:'+90',lengths:[10]},
+    {name:'Uzbekistan',code:'+998',lengths:[9]}, {name:'Kyrgyzstan',code:'+996',lengths:[9]},
+    {name:'China',code:'+86',lengths:[11]}, {name:'Japan',code:'+81',lengths:[9,10]},
+  ];
   error = signal(''); busy = signal(false);
 
   demo(email: string, password: string) { this.email = email; this.password = password; this.mode.set('login'); this.submit(); }
 
   submit() {
-    this.error.set(''); this.busy.set(true);
+    this.error.set('');
+    if (this.mode() === 'register') {
+      const validName = (name: string) => /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(name.trim());
+      if (!validName(this.firstName) || !validName(this.lastName)) {
+        this.error.set('First and last names must contain letters only (spaces, apostrophes and hyphens are allowed).'); return;
+      }
+      const country = this.countries.find(c => c.code === this.countryCode);
+      if (!country || !/^\d+$/.test(this.phone) || !country.lengths.includes(this.phone.length)) {
+        this.error.set('Enter a valid phone number for the selected country, using digits only.'); return;
+      }
+    }
+    this.busy.set(true);
     const request = this.mode() === 'login'
       ? this.auth.login(this.email, this.password)
-      : this.auth.register({ full_name: this.fullName, phone: this.phone, email: this.email, password: this.password });
+      : this.auth.register({ full_name: `${this.firstName.trim()} ${this.lastName.trim()}`, phone: `${this.countryCode}${this.phone}`, email: this.email, password: this.password });
     request.subscribe({
       next: info => { this.busy.set(false); this.toast.show(`Welcome, ${info.name}`, 'success'); this.router.navigate([this.auth.home()]); },
       error: (e: HttpErrorResponse) => {
