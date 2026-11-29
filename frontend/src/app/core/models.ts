@@ -1,4 +1,4 @@
-export type Role = 'member' | 'admin' | 'trainer';
+export type Role = 'member' | 'admin';
 export type TrainingType = 'individual' | 'group';
 export type BookingStatus = 'Confirmed' | 'Cancelled' | 'Completed';
 export type MembershipStatus = 'Active' | 'Frozen' | 'Expired';
@@ -37,7 +37,7 @@ export interface CreateBookingBody {
   trainer_id: string; session_start: string; payment_method: string;
   training_type: TrainingType; simulate_payment_failure: boolean;
 }
-export interface ApiError { error: string; message: string; alternatives?: string[]; }
+export interface ApiError { error: string; message: string; alternatives?: string[]; membership_status?: MembershipStatus; }
 export interface NotificationItem {
   id: number; title: string; message: string; notif_type: 'booking'|'refund'|'loyalty'|'reminder'|'system';
   is_read: boolean; created_at: string; booking_id: string | null;
@@ -59,5 +59,3 @@ export interface MyStats {
   by_month: { month: string; sessions: number }[];
   loyalty_progress: number; loyalty_remaining: number;
 }
-export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; trainer_id: string | null; }
-export interface Certificate { id: number; title: string; issuer: string; year: number; credential_id: string; file?: string | null; }
