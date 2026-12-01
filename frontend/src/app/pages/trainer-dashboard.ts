@@ -3,8 +3,15 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { I18nService } from '../core/i18n.service';
-import { ApiError, Booking, Certificate, Trainer } from '../core/models';
+import { ApiError, AvailabilitySlot, Booking, Certificate, TimeOffKind, TimeOffRequest, Trainer } from '../core/models';
 import { ToastService } from '../core/toast.service';
+
+const WEEKDAYS = [
+  { value: 0, label: 'Monday' }, { value: 1, label: 'Tuesday' }, { value: 2, label: 'Wednesday' },
+  { value: 3, label: 'Thursday' }, { value: 4, label: 'Friday' }, { value: 5, label: 'Saturday' },
+  { value: 6, label: 'Sunday' },
+];
+const MIN_WEEKLY_HOURS = 30;
 
 @Component({
   selector: 'app-trainer-dashboard',
@@ -82,6 +89,63 @@ import { ToastService } from '../core/toast.service';
     </div>
   </div>
 
+  <div class="grid grid-2 mt">
+    <div class="card">
+      <h3>{{ i18n.t('Weekly availability') }}</h3>
+      <p class="muted" style="font-size:.85rem;">{{ i18n.t('Mark the hours you are free to train. At least') }} {{ minWeeklyHours }}{{ i18n.t('h per week required') }}</p>
+      <div class="grid" style="gap:8px; margin-top:8px;">
+        @for (day of weekdays; track day.value) {
+          <div class="row" style="align-items:center; gap:8px;">
+            <span style="width:92px; font-size:.85rem;">{{ i18n.t(day.label) }}</span>
+            @if (slotFor(day.value); as slot) {
+              <input type="time" [(ngModel)]="slot.start_time" [name]="'start' + day.value" style="width:110px" />
+              <span>–</span>
+              <input type="time" [(ngModel)]="slot.end_time" [name]="'end' + day.value" style="width:110px" />
+              <button class="btn btn-sm btn-danger" type="button" (click)="removeDay(day.value)">✕</button>
+            } @else {
+              <button class="btn btn-sm" type="button" (click)="addDay(day.value)">{{ i18n.t('I am free this day') }}</button>
+            }
+          </div>
+        }
+      </div>
+      <p class="mt-s" [class.accent]="totalHours() >= minWeeklyHours" [style.color]="totalHours() < minWeeklyHours ? 'var(--danger, #e05252)' : null">
+        <b>{{ totalHours() }}h</b> / {{ minWeeklyHours }}h {{ i18n.t('this week') }}
+      </p>
+      @if (availabilityError()) { <div class="alert alert-error mt-s" role="alert">{{ availabilityError() }}</div> }
+      <button class="btn btn-primary mt" type="button" [disabled]="availabilityBusy()" (click)="saveAvailability()">{{ i18n.t('Save schedule') }}</button>
+    </div>
+
+    <div class="card">
+      <h3>{{ i18n.t('Vacation & sick leave') }}</h3>
+      <form (ngSubmit)="submitTimeOff()">
+        <label>{{ i18n.t('Type') }}</label>
+        <select [(ngModel)]="timeOffKind" name="timeOffKind">
+          <option value="vacation">{{ i18n.t('Vacation') }}</option>
+          <option value="sick">{{ i18n.t('Sick leave') }}</option>
+        </select>
+        <label>{{ i18n.t('From') }}</label>
+        <input [(ngModel)]="timeOffFrom" name="timeOffFrom" type="date" required />
+        <label>{{ i18n.t('To') }}</label>
+        <input [(ngModel)]="timeOffTo" name="timeOffTo" type="date" required />
+        <label>{{ i18n.t('Note to administrator') }}</label>
+        <textarea [(ngModel)]="timeOffNote" name="timeOffNote" rows="2" placeholder="e.g. flu, doctor's note to follow"></textarea>
+        <button class="btn btn-primary mt" type="submit" [disabled]="timeOffBusy()">{{ i18n.t('Send request') }}</button>
+      </form>
+      <div class="grid" style="gap:8px; margin-top:14px;">
+        @for (r of timeOffRequests(); track r.id) {
+          <div style="border:1px solid var(--border); border-radius:8px; padding:8px;">
+            <div class="row between">
+              <strong>{{ r.kind === 'sick' ? i18n.t('Sick leave') : i18n.t('Vacation') }}</strong>
+              <span class="badge b-{{ r.status }}">{{ r.status }}</span>
+            </div>
+            <p class="muted" style="margin:2px 0 0; font-size:.85rem;">{{ r.date_from }} → {{ r.date_to }}</p>
+            @if (r.note) { <p style="margin:2px 0 0; font-size:.85rem;">{{ r.note }}</p> }
+          </div>
+        } @empty { <p class="muted">{{ i18n.t('No requests yet') }}</p> }
+      </div>
+    </div>
+  </div>
+
   <div class="card mt" style="max-width: 420px;">
     <h3>{{ i18n.t('Change password') }}</h3>
     <form (ngSubmit)="changePassword()">
@@ -115,6 +179,18 @@ export class TrainerDashboardComponent implements OnInit {
   selectedFile: File | null = null;
   oldPassword = ''; newPassword = ''; confirm = '';
 
+  weekdays = WEEKDAYS;
+  minWeeklyHours = MIN_WEEKLY_HOURS;
+  availabilitySlots = signal<AvailabilitySlot[]>([]);
+  availabilityBusy = signal(false);
+  availabilityError = signal('');
+  totalHours = computed(() => Math.round(this.availabilitySlots().reduce((sum, s) => sum + this.hoursOf(s), 0) * 100) / 100);
+
+  timeOffRequests = signal<TimeOffRequest[]>([]);
+  timeOffBusy = signal(false);
+  timeOffKind: TimeOffKind = 'vacation';
+  timeOffFrom = ''; timeOffTo = ''; timeOffNote = '';
+
   ngOnInit() {
     this.api.myTrainerProfile().subscribe((t: Trainer) => {
       this.profile.set(t);
@@ -126,6 +202,61 @@ export class TrainerDashboardComponent implements OnInit {
       this.certificates.set(t.certificates);
     });
     this.api.trainerMyBookings().subscribe(b => this.bookings.set(b));
+    this.api.myAvailability().subscribe(a => this.availabilitySlots.set(a.slots));
+    this.api.myTimeOff().subscribe(r => this.timeOffRequests.set(r));
+  }
+
+  private hoursOf(slot: AvailabilitySlot): number {
+    const [sh, sm] = slot.start_time.split(':').map(Number);
+    const [eh, em] = slot.end_time.split(':').map(Number);
+    return Math.max(0, (eh * 60 + em - (sh * 60 + sm)) / 60);
+  }
+
+  slotFor(weekday: number): AvailabilitySlot | undefined {
+    return this.availabilitySlots().find(s => s.weekday === weekday);
+  }
+
+  addDay(weekday: number) {
+    this.availabilitySlots.update(list => [...list, { weekday, start_time: '09:00', end_time: '12:00' }]);
+  }
+
+  removeDay(weekday: number) {
+    this.availabilitySlots.update(list => list.filter(s => s.weekday !== weekday));
+  }
+
+  saveAvailability() {
+    this.availabilityError.set('');
+    this.availabilityBusy.set(true);
+    this.api.setAvailability(this.availabilitySlots()).subscribe({
+      next: res => {
+        this.availabilityBusy.set(false);
+        this.availabilitySlots.set(res.slots);
+        this.toast.show(this.i18n.t('Profile updated'), 'success');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.availabilityBusy.set(false);
+        this.availabilityError.set((e.error as ApiError)?.message ?? this.i18n.t('Operation failed'));
+      }
+    });
+  }
+
+  submitTimeOff() {
+    if (!this.timeOffFrom || !this.timeOffTo) return;
+    this.timeOffBusy.set(true);
+    this.api.requestTimeOff({
+      kind: this.timeOffKind, date_from: this.timeOffFrom, date_to: this.timeOffTo, note: this.timeOffNote,
+    }).subscribe({
+      next: r => {
+        this.timeOffBusy.set(false);
+        this.timeOffRequests.update(list => [r, ...list]);
+        this.timeOffFrom = ''; this.timeOffTo = ''; this.timeOffNote = '';
+        this.toast.show(this.i18n.t('Request sent'), 'success');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.timeOffBusy.set(false);
+        this.toast.show((e.error as ApiError)?.message ?? this.i18n.t('Operation failed'), 'error');
+      }
+    });
   }
 
   save() {

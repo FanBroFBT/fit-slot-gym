@@ -2,8 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AIReply, AuthInfo, Booking, CreateBookingBody, Member, MembershipStatus,
-  MyStats, NotificationsResponse, SlotsResponse, Summary, Trainer,
+  AdminTimeOffRequest, AIReply, AuthInfo, AvailabilityResponse, AvailabilitySlot, Booking, Certificate,
+  CreateBookingBody, CreateTrainerBody, Member, MembershipStatus,
+  MyStats, NotificationsResponse, SlotsResponse, Summary, TimeOffKind, TimeOffRequest, TimeOffStatus, Trainer,
   TrainerReviews, TrainingType, Wallet, BusiestTrainer
 } from './models';
 
@@ -53,4 +54,37 @@ export class ApiService {
   }
   adminSummary(): Observable<Summary> { return this.http.get<Summary>(`${this.base}/admin/summary/`); }
   busiest(year: number, month: number): Observable<BusiestTrainer[]> { return this.http.get<BusiestTrainer[]>(`${this.base}/admin/busiest-trainers/`, { params: { year, month } }); }
+
+  // --- Admin: trainer management ---
+  createTrainer(body: CreateTrainerBody): Observable<Trainer> { return this.http.post<Trainer>(`${this.base}/admin/trainers/`, body); }
+  adminTimeOff(status?: TimeOffStatus): Observable<AdminTimeOffRequest[]> {
+    let params = new HttpParams();
+    if (status) params = params.set('status', status);
+    return this.http.get<AdminTimeOffRequest[]>(`${this.base}/admin/time-off/`, { params });
+  }
+  decideTimeOff(id: number, status: TimeOffStatus): Observable<AdminTimeOffRequest> {
+    return this.http.patch<AdminTimeOffRequest>(`${this.base}/admin/time-off/${id}/`, { status });
+  }
+
+  // --- Trainer self-service ---
+  myTrainerProfile(): Observable<Trainer> { return this.http.get<Trainer>(`${this.base}/trainers/me/`); }
+  updateTrainerProfile(body: Partial<{working_hours:string;phone:string;bio:string;experience_years:number;photo:string}>): Observable<Trainer> {
+    return this.http.patch<Trainer>(`${this.base}/trainers/me/`, body);
+  }
+  trainerMyBookings(): Observable<Booking[]> { return this.http.get<Booking[]>(`${this.base}/trainers/me/bookings/`); }
+  addCertificate(body: {title:string;issuer:string;year:number;credential_id:string}, file?: File): Observable<Certificate[]> {
+    const form = new FormData();
+    Object.entries(body).forEach(([k, v]) => form.append(k, String(v)));
+    if (file) form.append('file', file);
+    return this.http.post<Certificate[]>(`${this.base}/trainers/me/certificates/`, form);
+  }
+  deleteCertificate(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/trainers/me/certificates/${id}/`); }
+  myAvailability(): Observable<AvailabilityResponse> { return this.http.get<AvailabilityResponse>(`${this.base}/trainers/me/availability/`); }
+  setAvailability(slots: AvailabilitySlot[]): Observable<AvailabilityResponse> {
+    return this.http.put<AvailabilityResponse>(`${this.base}/trainers/me/availability/`, { slots });
+  }
+  myTimeOff(): Observable<TimeOffRequest[]> { return this.http.get<TimeOffRequest[]>(`${this.base}/trainers/me/time-off/`); }
+  requestTimeOff(body: {kind: TimeOffKind; date_from: string; date_to: string; note: string}): Observable<TimeOffRequest> {
+    return this.http.post<TimeOffRequest>(`${this.base}/trainers/me/time-off/`, body);
+  }
 }

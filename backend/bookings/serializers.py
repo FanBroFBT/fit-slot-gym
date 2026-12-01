@@ -1,13 +1,38 @@
 from django.db.models import Avg, Count
 from rest_framework import serializers
-from .models import Booking, Member, Notification, Review, Trainer, TrainerCertificate, WalletTransaction
+from .models import (Booking, Member, Notification, Review, Trainer, TrainerAvailability,
+                      TrainerCertificate, TrainerTimeOff, WalletTransaction)
 from .services import can_cancel, can_review
 
 
 class CertificateSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrainerCertificate
-        fields = ['id', 'title', 'issuer', 'year', 'credential_id']
+        fields = ['id', 'title', 'issuer', 'year', 'credential_id', 'file']
+
+
+class AvailabilitySerializer(serializers.ModelSerializer):
+    hours = serializers.SerializerMethodField()
+    class Meta:
+        model = TrainerAvailability
+        fields = ['id', 'weekday', 'start_time', 'end_time', 'hours']
+    def get_hours(self, obj):
+        return round(obj.hours(), 2)
+
+
+class TimeOffSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TrainerTimeOff
+        fields = ['id', 'kind', 'date_from', 'date_to', 'note', 'status', 'created_at']
+        read_only_fields = ['status', 'created_at']
+
+
+class AdminTimeOffSerializer(serializers.ModelSerializer):
+    trainer_id = serializers.CharField(source='trainer.trainer_id', read_only=True)
+    trainer_name = serializers.CharField(source='trainer.full_name', read_only=True)
+    class Meta:
+        model = TrainerTimeOff
+        fields = ['id', 'trainer_id', 'trainer_name', 'kind', 'date_from', 'date_to', 'note', 'status', 'created_at']
 
 
 class TrainerSerializer(serializers.ModelSerializer):

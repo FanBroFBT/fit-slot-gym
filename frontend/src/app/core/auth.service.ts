@@ -32,5 +32,8 @@ export class AuthService {
     this.user.set(null);
     this.router.navigate(['/login']);
   }
-  home(): string { return this.role() === 'admin' ? '/admin' : '/home'; }
+  home(): string {
+    const role = this.role();
+    return role === 'admin' ? '/admin' : role === 'trainer' ? '/trainer' : '/home';
+  }
 }

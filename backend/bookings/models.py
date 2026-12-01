@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import date, datetime, time
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -74,8 +74,43 @@ class TrainerCertificate(models.Model):
     issuer = models.CharField(max_length=150)
     year = models.PositiveSmallIntegerField()
     credential_id = models.CharField(max_length=100, blank=True)
+    file = models.FileField(upload_to='certificates/', blank=True, null=True)
     class Meta:
         ordering = ['-year', 'title']
+
+
+class TrainerAvailability(models.Model):
+    """A recurring weekly slot during which a trainer declares themselves free for sessions."""
+    WEEKDAYS = [(0, 'Monday'), (1, 'Tuesday'), (2, 'Wednesday'), (3, 'Thursday'),
+                (4, 'Friday'), (5, 'Saturday'), (6, 'Sunday')]
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='availability')
+    weekday = models.PositiveSmallIntegerField(choices=WEEKDAYS)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        ordering = ['weekday', 'start_time']
+
+    def hours(self):
+        today = date(2000, 1, 1)
+        delta = datetime.combine(today, self.end_time) - datetime.combine(today, self.start_time)
+        return max(0.0, delta.total_seconds() / 3600)
+
+
+class TrainerTimeOff(models.Model):
+    """A vacation/sick-leave request a trainer sends to the administrator."""
+    KINDS = [('vacation', 'Vacation'), ('sick', 'Sick leave')]
+    STATUSES = [('pending', 'Pending'), ('approved', 'Approved'), ('declined', 'Declined')]
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='time_off')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    date_from = models.DateField()
+    date_to = models.DateField()
+    note = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=STATUSES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
 
 
 class Booking(models.Model):
@@ -117,10 +152,11 @@ class Payment(models.Model):
 
 
 class Profile(models.Model):
-    ROLES = [('member', 'member'), ('admin', 'admin')]
+    ROLES = [('member', 'member'), ('trainer', 'trainer'), ('admin', 'admin')]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=10, choices=ROLES, default='member')
     member = models.OneToOneField(Member, null=True, blank=True, on_delete=models.PROTECT)
+    trainer = models.OneToOneField(Trainer, null=True, blank=True, on_delete=models.PROTECT, related_name='profile')
 
 
 class WalletTransaction(models.Model):
