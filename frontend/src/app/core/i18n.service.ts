@@ -140,7 +140,7 @@ export const DICTIONARY: Record<string, Phrase> = {
   'Save schedule': { kk: 'Кестені сақтау', ru: 'Сохранить график' },
   'Vacation & sick leave': { kk: 'Демалыс және ауру демалысы', ru: 'Отпуск и больничный' },
   'Vacation': { kk: 'Демалыс', ru: 'Отпуск' },
-  'Sick leave': { kk: 'Ауру демалысы', ru: 'Больничный' },
+  'Sick leave': { kk: 'Денсаулық демалысы', ru: 'Больничный' },
   'From': { kk: 'Бастап', ru: 'С' },
   'To': { kk: 'Дейін', ru: 'По' },
   'Note to administrator': { kk: 'Әкімшіге хабарлама', ru: 'Заметка администратору' },
