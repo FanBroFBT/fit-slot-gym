@@ -18,5 +18,5 @@ class IsMemberRole(BasePermission):
 
 class IsTrainerRole(BasePermission):
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and role_of(request.user) == "trainer"
-                    and getattr(request.user.profile, "trainer_id", None))
+        profile = getattr(request.user, 'profile', None) if request.user and request.user.is_authenticated else None
+        return bool(profile and profile.role == 'trainer' and profile.trainer_id)

@@ -35,10 +35,17 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Extra guides & reports (keep only README.md on GitHub)
-/AI_COACH_FIX_KK.md
-/GROQ_FREE_SETUP_KK.md
-/README.txt
-/README_FITSLOT_2_0_KK.md
-/UPDATE_GUIDE_KK.md
-/WEEK13_REPORT.md
+# Uploaded certificate files may contain private information.
+**/media/
+
+# Archives and local IDE settings
+*.zip
+*.rar
+*.7z
+.vscode/
+.idea/
+*.zip
+*.rar
+*.7z
+.vscode/
+.idea/

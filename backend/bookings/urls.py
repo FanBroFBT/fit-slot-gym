@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views as v
+from . import week14 as w14
 
 urlpatterns = [
     path('login/', v.LoginView.as_view()),
@@ -35,4 +36,17 @@ urlpatterns = [
     path('admin/trainers/', v.AdminTrainerCreateView.as_view()),
     path('admin/time-off/', v.AdminTimeOffListView.as_view()),
     path('admin/time-off/<int:time_off_id>/', v.AdminTimeOffDecisionView.as_view()),
+    # Week 14: Exercise Library, AI plans/reports, Waiting List, Trainer account, QR attendance.
+    path('exercises/', w14.ExerciseListView.as_view()),
+    path('ai/workout-plan/', w14.FitnessPlanView.as_view()),
+    path('ai/weekly-report/', w14.WeeklyReportView.as_view()),
+    path('waitlist/', w14.WaitlistView.as_view()),
+    path('waitlist/<int:entry_id>/', w14.WaitlistCancelView.as_view()),
+    path('bookings/<str:booking_id>/qr/', w14.BookingPassView.as_view()),
+    path('attendance/check-in/', w14.CheckInView.as_view()),
+    path('trainer/me/', w14.TrainerMeView.as_view()),
+    path('trainer/certificates/', w14.TrainerCertificatesView.as_view()),
+    path('trainer/certificates/<int:cert_id>/', w14.TrainerCertificateDetailView.as_view()),
+    path('trainer/sessions/', w14.TrainerSessionsView.as_view()),
+    path('trainer/days-off/', w14.TrainerTimeOffView.as_view()),
 ]

@@ -36,16 +36,16 @@ import { ThemeService } from '../core/theme.service';
       </div>
       <form (ngSubmit)="submit()">
         @if (mode() === 'register') {
-          <label for="first">First name</label><input id="first" name="first" [(ngModel)]="firstName" required autocomplete="given-name" maxlength="50" />
-          <label for="last">Last name</label><input id="last" name="last" [(ngModel)]="lastName" required autocomplete="family-name" maxlength="50" />
+          <label for="first">First name</label><input id="first" name="first" [(ngModel)]="firstName" required placeholder="e.g. Amina" autocomplete="given-name" maxlength="50" />
+          <label for="last">Last name</label><input id="last" name="last" [(ngModel)]="lastName" required placeholder="e.g. Sadykova" autocomplete="family-name" maxlength="50" />
           <label for="country">Country / calling code</label>
           <select id="country" name="country" [(ngModel)]="countryCode">
             @for (country of countries; track country.code) { <option [value]="country.code">{{country.name}} ({{country.code}})</option> }
           </select>
-          <label for="p">Phone number (without country code)</label><input id="p" name="p" [(ngModel)]="phone" required autocomplete="tel-national" inputmode="numeric" />
+          <label for="p">Phone number (without country code)</label><input id="p" name="p" [(ngModel)]="phone" required [placeholder]="phoneExample()" autocomplete="tel-national" inputmode="numeric" />
         }
-        <label for="e">Email</label><input id="e" name="e" type="email" [(ngModel)]="email" required autocomplete="username" />
-        <label for="pw">Password</label><input id="pw" name="pw" type="password" [(ngModel)]="password" required [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" />
+        <label for="e">Email</label><input id="e" name="e" type="email" [(ngModel)]="email" required placeholder="e.g. amina@example.com" autocomplete="username" />
+        <label for="pw">Password</label><input id="pw" name="pw" type="password" [(ngModel)]="password" required [placeholder]="mode() === 'register' ? 'e.g. FitSlot2026!' : 'Enter your password'" [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" />
         @if (error()) { <div class="alert alert-error mt-s" role="alert">{{ error() }}</div> }
         <button class="btn btn-primary mt login-submit" [disabled]="busy()">{{ mode() === 'login' ? 'Log in' : 'Create account' }}</button>
       </form>
@@ -88,13 +88,14 @@ export class LoginComponent {
   mode = signal<'login' | 'register'>('login');
   email = ''; password = ''; firstName = ''; lastName = ''; phone = ''; countryCode = '+7';
   readonly countries = [
-    {name:'Kazakhstan',code:'+7',lengths:[10]}, {name:'South Korea',code:'+82',lengths:[9,10]},
-    {name:'United States / Canada',code:'+1',lengths:[10]}, {name:'United Kingdom',code:'+44',lengths:[10]},
-    {name:'Germany',code:'+49',lengths:[10,11]}, {name:'France',code:'+33',lengths:[9]},
-    {name:'India',code:'+91',lengths:[10]}, {name:'Türkiye',code:'+90',lengths:[10]},
-    {name:'Uzbekistan',code:'+998',lengths:[9]}, {name:'Kyrgyzstan',code:'+996',lengths:[9]},
-    {name:'China',code:'+86',lengths:[11]}, {name:'Japan',code:'+81',lengths:[9,10]},
+    {name:'Kazakhstan',code:'+7',lengths:[10],example:'7012345678'}, {name:'South Korea',code:'+82',lengths:[9,10],example:'1012345678'},
+    {name:'United States / Canada',code:'+1',lengths:[10],example:'2025550123'}, {name:'United Kingdom',code:'+44',lengths:[10],example:'7700900123'},
+    {name:'Germany',code:'+49',lengths:[10,11],example:'15123456789'}, {name:'France',code:'+33',lengths:[9],example:'612345678'},
+    {name:'India',code:'+91',lengths:[10],example:'9876543210'}, {name:'Türkiye',code:'+90',lengths:[10],example:'5321234567'},
+    {name:'Uzbekistan',code:'+998',lengths:[9],example:'901234567'}, {name:'Kyrgyzstan',code:'+996',lengths:[9],example:'700123456'},
+    {name:'China',code:'+86',lengths:[11],example:'13800138000'}, {name:'Japan',code:'+81',lengths:[9,10],example:'9012345678'},
   ];
+  phoneExample() { return 'e.g. ' + (this.countries.find(c => c.code === this.countryCode)?.example ?? ''); }
   error = signal(''); busy = signal(false);
 
   demo(email: string, password: string) { this.email = email; this.password = password; this.mode.set('login'); this.submit(); }

@@ -11,12 +11,12 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services, ai_coach
-from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer, TrainerAvailability, TrainerCertificate, TrainerTimeOff
+from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer, TrainerAvailability, TrainerCertificate, TrainerLeave
 from .permissions import IsAdminRole, IsMemberRole, IsTrainerRole, role_of
 from .serializers import (AdminTimeOffSerializer, AvailabilitySerializer, BookingSerializer, CertificateSerializer,
                            MemberSerializer, NotificationSerializer, ReviewSerializer, TimeOffSerializer,
@@ -28,12 +28,10 @@ MIN_WEEKLY_AVAILABILITY_HOURS = 30
 def auth_payload(user):
     token, _ = Token.objects.get_or_create(user=user)
     profile = user.profile
-    if profile.member:
-        name = profile.member.full_name
-    elif profile.trainer:
-        name = profile.trainer.full_name
+    if profile.role == "trainer":
+        name = profile.trainer.full_name if profile.trainer else user.get_full_name() or user.username
     else:
-        name = "Administrator"
+        name = profile.member.full_name if profile.member else "Administrator"
     return {"token": token.key, "role": profile.role, "name": name,
             "member_id": profile.member_id, "trainer_id": profile.trainer_id}
 
@@ -64,7 +62,6 @@ class RegisterView(APIView):
         phone = str(request.data.get("phone", "")).strip()
         if not (email and name and phone) or "@" not in email:
             return error("invalid_data", "Name, phone and a valid email are required.", 422)
-        # Validate at the API boundary as well as in the sign-up form.
         parts = name.split()
         def valid_name_part(part):
             return (bool(part) and all(unicodedata.category(ch).startswith(('L', 'M'))
@@ -249,7 +246,7 @@ class AdminTimeOffListView(APIView):
     permission_classes = [IsAdminRole]
 
     def get(self, request):
-        qs = TrainerTimeOff.objects.select_related("trainer")
+        qs = TrainerLeave.objects.select_related("trainer")
         status_filter = request.query_params.get("status")
         if status_filter:
             qs = qs.filter(status=status_filter)
@@ -260,7 +257,7 @@ class AdminTimeOffDecisionView(APIView):
     permission_classes = [IsAdminRole]
 
     def patch(self, request, time_off_id):
-        request_obj = get_object_or_404(TrainerTimeOff, pk=time_off_id)
+        request_obj = get_object_or_404(TrainerLeave, pk=time_off_id)
         new_status = request.data.get("status")
         if new_status not in ("approved", "declined", "pending"):
             return error("invalid_data", "Status must be approved, declined or pending.", 422)
@@ -443,7 +440,8 @@ class ProfileView(APIView):
 
 
 class ChangePasswordView(APIView):
-    permission_classes = [IsMemberRole]
+    # Any authenticated account may update its own password; strong validator still applies.
+    permission_classes = [IsAuthenticated]
     def post(self, request):
         old = request.data.get('old_password', '')
         new = request.data.get('new_password', '')
@@ -589,7 +587,7 @@ class TrainerTimeOffView(APIView):
     permission_classes = [IsTrainerRole]
 
     def get(self, request):
-        qs = TrainerTimeOff.objects.filter(trainer_id=request.user.profile.trainer_id)
+        qs = TrainerLeave.objects.filter(trainer_id=request.user.profile.trainer_id)
         return Response(TimeOffSerializer(qs, many=True).data)
 
     def post(self, request):
@@ -604,6 +602,6 @@ class TrainerTimeOffView(APIView):
         if date_to < date_from:
             return error('invalid_data', 'date_to must not be before date_from.', 422)
         note = str(request.data.get('note', '')).strip()[:300]
-        time_off = TrainerTimeOff.objects.create(trainer_id=request.user.profile.trainer_id, kind=kind,
+        time_off = TrainerLeave.objects.create(trainer_id=request.user.profile.trainer_id, kind=kind,
                                                  date_from=date_from, date_to=date_to, note=note)
         return Response(TimeOffSerializer(time_off).data, status=201)

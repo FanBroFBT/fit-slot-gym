@@ -1,3 +1,4 @@
+import type { Exercise, FitnessPlan, FitnessGoal, WeeklyReport, WaitlistEntry, TrainerSession, TimeOff, BookingPass, CheckinResult } from './week14.models';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -87,4 +88,38 @@ export class ApiService {
   requestTimeOff(body: {kind: TimeOffKind; date_from: string; date_to: string; note: string}): Observable<TimeOffRequest> {
     return this.http.post<TimeOffRequest>(`${this.base}/trainers/me/time-off/`, body);
   }
+
+  // Week 14 endpoints. Existing API signatures remain unchanged.
+  exercises(): Observable<Exercise[]> { return this.http.get<Exercise[]>(`${this.base}/exercises/`); }
+  fitnessPlan(): Observable<FitnessPlan> { return this.http.get<FitnessPlan>(`${this.base}/ai/workout-plan/`); }
+  createFitnessPlan(goal: FitnessGoal, days_per_week: number): Observable<FitnessPlan> {
+    return this.http.post<FitnessPlan>(`${this.base}/ai/workout-plan/`, {goal, days_per_week});
+  }
+  weeklyReport(ai=false): Observable<WeeklyReport> {
+    return this.http.get<WeeklyReport>(`${this.base}/ai/weekly-report/`,{params:{ai:ai?'1':'0'}});
+  }
+  waitlist(): Observable<WaitlistEntry[]> { return this.http.get<WaitlistEntry[]>(`${this.base}/waitlist/`); }
+  joinWaitlist(trainer_id:string,session_start:string,training_type:string): Observable<WaitlistEntry> {
+    return this.http.post<WaitlistEntry>(`${this.base}/waitlist/`,{trainer_id,session_start,training_type});
+  }
+  cancelWaitlist(id:number): Observable<WaitlistEntry> { return this.http.delete<WaitlistEntry>(`${this.base}/waitlist/${id}/`); }
+  bookingPass(id:string): Observable<BookingPass> { return this.http.get<BookingPass>(`${this.base}/bookings/${encodeURIComponent(id)}/qr/`); }
+  checkIn(token:string): Observable<CheckinResult> { return this.http.post<CheckinResult>(`${this.base}/attendance/check-in/`,{token}); }
+  trainerMe(): Observable<Trainer> { return this.http.get<Trainer>(`${this.base}/trainer/me/`); }
+  updateTrainerMe(data:{bio:string;phone:string;working_hours:string;experience_years:number;photo:string}): Observable<Trainer> {
+    return this.http.patch<Trainer>(`${this.base}/trainer/me/`,data);
+  }
+  trainerSessions(): Observable<TrainerSession[]> { return this.http.get<TrainerSession[]>(`${this.base}/trainer/sessions/`); }
+  trainerDaysOff(): Observable<TimeOff[]> { return this.http.get<TimeOff[]>(`${this.base}/trainer/days-off/`); }
+  addTrainerDayOff(date:string, reason:string): Observable<TimeOff> { return this.http.post<TimeOff>(`${this.base}/trainer/days-off/`,{date,reason}); }
+  removeTrainerDayOff(id:number): Observable<{deleted:boolean}> {return this.http.request<{deleted:boolean}>('DELETE',`${this.base}/trainer/days-off/`,{body:{id}});}
+
+  trainerCertificates(): Observable<Certificate[]> { return this.http.get<Certificate[]>(`${this.base}/trainer/certificates/`); }
+  addTrainerCertificate(data:{title:string;issuer:string;year:number;credential_id:string},file?:File|null): Observable<Certificate> {
+    const form = new FormData();
+    form.append('title',data.title);form.append('issuer',data.issuer);form.append('year',String(data.year));form.append('credential_id',data.credential_id);
+    if(file)form.append('file',file,file.name);
+    return this.http.post<Certificate>(`${this.base}/trainer/certificates/`,form);
+  }
+  removeTrainerCertificate(id:number): Observable<void> {return this.http.delete<void>(`${this.base}/trainer/certificates/${id}/`);}
 }

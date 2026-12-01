@@ -1,7 +1,7 @@
 from django.db.models import Avg, Count
 from rest_framework import serializers
 from .models import (Booking, Member, Notification, Review, Trainer, TrainerAvailability,
-                      TrainerCertificate, TrainerTimeOff, WalletTransaction)
+                      TrainerCertificate, TrainerLeave, WalletTransaction)
 from .services import can_cancel, can_review
 
 
@@ -22,7 +22,7 @@ class AvailabilitySerializer(serializers.ModelSerializer):
 
 class TimeOffSerializer(serializers.ModelSerializer):
     class Meta:
-        model = TrainerTimeOff
+        model = TrainerLeave
         fields = ['id', 'kind', 'date_from', 'date_to', 'note', 'status', 'created_at']
         read_only_fields = ['status', 'created_at']
 
@@ -31,7 +31,7 @@ class AdminTimeOffSerializer(serializers.ModelSerializer):
     trainer_id = serializers.CharField(source='trainer.trainer_id', read_only=True)
     trainer_name = serializers.CharField(source='trainer.full_name', read_only=True)
     class Meta:
-        model = TrainerTimeOff
+        model = TrainerLeave
         fields = ['id', 'trainer_id', 'trainer_name', 'kind', 'date_from', 'date_to', 'note', 'status', 'created_at']
 
 

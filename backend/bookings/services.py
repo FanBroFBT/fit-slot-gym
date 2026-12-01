@@ -58,13 +58,23 @@ def taken_slots(trainer, day):
 def slots_for_day(trainer, day, training_type='individual'):
     if training_type not in ('individual', 'group'):
         raise BookingError('invalid_training_type', 'Use individual or group.', 422)
+    from .models import TrainerTimeOff
+    day_off = TrainerTimeOff.objects.filter(trainer=trainer, day=day).exists()
+    states_by_start = {}
+    for when, kind in Booking.objects.filter(trainer=trainer, session_start__date=day).exclude(status='Cancelled').values_list('session_start', 'training_type'):
+        states_by_start.setdefault(when, []).append(kind)
     now = now_local()
     rows = []
     for start in day_slots(trainer, day):
-        state = slot_state(trainer, start)
-        mode = state['slot_mode']
-        available = (start > now and (mode is None or (training_type == 'group' and mode == 'group' and state['spots_taken'] < GROUP_CAPACITY)))
-        rows.append({'time': start.strftime('%H:%M'), 'available': available, **state})
+        types = states_by_start.get(start, [])
+        n = len(types)
+        mode = 'individual' if 'individual' in types else ('group' if n else None)
+        capacity = 1 if mode == 'individual' else GROUP_CAPACITY
+        available = (not day_off and start > now and
+                     (mode is None or (training_type == 'group' and mode == 'group' and n < GROUP_CAPACITY)))
+        rows.append({'time': start.strftime('%H:%M'), 'available': available,
+                     'slot_mode': mode, 'spots_taken': n, 'max_capacity': capacity,
+                     'remaining_spots': max(0, capacity - n)})
     return rows
 
 
@@ -99,6 +109,9 @@ def _check_member_time_uniqueness(member, start, exclude_booking_id=None):
 
 
 def _validate_time(trainer, start):
+    from .models import TrainerTimeOff
+    if TrainerTimeOff.objects.filter(trainer=trainer, day=start.date()).exists():
+        raise BookingError('trainer_day_off', 'Trainer is unavailable on this date.', 409)
     if start <= now_local():
         raise BookingError('past_time', 'Choose a future time.', 422)
     if start.minute or start.second or start.microsecond:
@@ -125,8 +138,7 @@ def create_booking(member, trainer, start, method='Card', simulate_payment_failu
     Trainer.objects.select_for_update().get(pk=trainer.pk)
     member = Member.objects.select_for_update().get(pk=member.pk)
     if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403,
-                           {'membership_status': member.membership_status})
+        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
     _validate_time(trainer, start)
     price = GROUP_PRICE if training_type == 'group' else SESSION_PRICE
     if method == 'Membership' and not member.has_subscription(start.date()):
@@ -177,6 +189,7 @@ def reschedule_booking(booking, new_start):
     _validate_time(booking.trainer, new_start)
     _check_member_time_uniqueness(booking.member, new_start, booking.pk)
     _validate_capacity(booking.trainer, new_start, booking.training_type, booking.pk)
+    old_start = booking.session_start
     booking.session_start = new_start
     try:
         with transaction.atomic():
@@ -184,6 +197,8 @@ def reschedule_booking(booking, new_start):
     except IntegrityError:
         raise BookingError('slot_taken', 'The selected time is already occupied.', 409)
     notify(booking.member, 'Booking rescheduled', f'Your workout moved to {new_start:%Y-%m-%d %H:%M}.', 'booking', booking)
+    from .week14 import notify_waitlist_for_slot
+    notify_waitlist_for_slot(booking.trainer, old_start)
     return booking
 
 
@@ -208,6 +223,8 @@ def cancel_booking(booking):
             member = Member.objects.select_for_update().get(pk=booking.member_id)
             _wallet_move(member, 'refund', refund, f'{percent}% refund for {booking.pk}')
     notify(booking.member, 'Booking cancelled', f'Refund: {refund} KZT ({percent}% of paid amount).', 'refund', booking)
+    from .week14 import notify_waitlist_for_slot
+    notify_waitlist_for_slot(booking.trainer, booking.session_start)
     return booking, {'refund_percent': percent, 'refunded_kzt': float(refund),
                      'payment_status': payment.payment_status if payment else None}
 
@@ -232,8 +249,7 @@ def buy_subscription(member, plan_key):
         raise BookingError('invalid_data', 'Unknown subscription plan.', 422)
     member = Member.objects.select_for_update().get(pk=member.pk)
     if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403,
-                           {'membership_status': member.membership_status})
+        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
     if member.balance_kzt < plan['price']:
         raise BookingError('insufficient_funds', 'Not enough money in wallet.', 402)
     today = now_local().date()
