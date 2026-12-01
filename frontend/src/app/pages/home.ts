@@ -40,7 +40,7 @@ import { Booking, MyStats, Trainer } from '../core/models';
       </div>
     } @else if (stats(); as s) {
       <div class="grid grid-4 home-stat-grid">
-        <article class="card home-stat"><div class="stat-icon">▣</div><span>{{i18n.t('Completed workouts')}}</span><strong>{{s.total_sessions}}</strong><small>{{i18n.t('sessions')}}</small></article>
+        <article class="card home-stat"><div class="stat-icon">▣</div><span>Past scheduled sessions</span><strong>{{s.total_sessions}}</strong><small>{{i18n.t('sessions')}}</small></article>
         <article class="card home-stat"><div class="stat-icon">◷</div><span>{{i18n.t('Training hours')}}</span><strong>{{s.total_hours}}</strong><small>HOURS</small></article>
         <article class="card home-stat"><div class="stat-icon">↗</div><span>{{i18n.t('Upcoming sessions')}}</span><strong>{{s.upcoming}}</strong><small>NEXT UP</small></article>
         <article class="card home-stat"><div class="stat-icon">◇</div><span>{{i18n.t('Loyalty progress')}}</span><strong>{{s.loyalty_progress}}<em> / 5</em></strong><div class="home-progress"><div [style.width.%]="loyaltyPercent()"></div></div></article>

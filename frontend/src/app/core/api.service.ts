@@ -1,11 +1,12 @@
+import type { Certificate } from './models';
+import type { AvailabilitySlot, AvailabilitySummary, LeaveRequest, NewTrainer } from './models';
 import type { Exercise, FitnessPlan, FitnessGoal, WeeklyReport, WaitlistEntry, TrainerSession, TimeOff, BookingPass, CheckinResult } from './week14.models';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AdminTimeOffRequest, AIReply, AuthInfo, AvailabilityResponse, AvailabilitySlot, Booking, Certificate,
-  CreateBookingBody, CreateTrainerBody, Member, MembershipStatus,
-  MyStats, NotificationsResponse, SlotsResponse, Summary, TimeOffKind, TimeOffRequest, TimeOffStatus, Trainer,
+  AIReply, AuthInfo, Booking, CreateBookingBody, Member, MembershipStatus,
+  MyStats, NotificationsResponse, SlotsResponse, Summary, Trainer,
   TrainerReviews, TrainingType, Wallet, BusiestTrainer
 } from './models';
 
@@ -56,39 +57,6 @@ export class ApiService {
   adminSummary(): Observable<Summary> { return this.http.get<Summary>(`${this.base}/admin/summary/`); }
   busiest(year: number, month: number): Observable<BusiestTrainer[]> { return this.http.get<BusiestTrainer[]>(`${this.base}/admin/busiest-trainers/`, { params: { year, month } }); }
 
-  // --- Admin: trainer management ---
-  createTrainer(body: CreateTrainerBody): Observable<Trainer> { return this.http.post<Trainer>(`${this.base}/admin/trainers/`, body); }
-  adminTimeOff(status?: TimeOffStatus): Observable<AdminTimeOffRequest[]> {
-    let params = new HttpParams();
-    if (status) params = params.set('status', status);
-    return this.http.get<AdminTimeOffRequest[]>(`${this.base}/admin/time-off/`, { params });
-  }
-  decideTimeOff(id: number, status: TimeOffStatus): Observable<AdminTimeOffRequest> {
-    return this.http.patch<AdminTimeOffRequest>(`${this.base}/admin/time-off/${id}/`, { status });
-  }
-
-  // --- Trainer self-service ---
-  myTrainerProfile(): Observable<Trainer> { return this.http.get<Trainer>(`${this.base}/trainers/me/`); }
-  updateTrainerProfile(body: Partial<{working_hours:string;phone:string;bio:string;experience_years:number;photo:string}>): Observable<Trainer> {
-    return this.http.patch<Trainer>(`${this.base}/trainers/me/`, body);
-  }
-  trainerMyBookings(): Observable<Booking[]> { return this.http.get<Booking[]>(`${this.base}/trainers/me/bookings/`); }
-  addCertificate(body: {title:string;issuer:string;year:number;credential_id:string}, file?: File): Observable<Certificate[]> {
-    const form = new FormData();
-    Object.entries(body).forEach(([k, v]) => form.append(k, String(v)));
-    if (file) form.append('file', file);
-    return this.http.post<Certificate[]>(`${this.base}/trainers/me/certificates/`, form);
-  }
-  deleteCertificate(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/trainers/me/certificates/${id}/`); }
-  myAvailability(): Observable<AvailabilityResponse> { return this.http.get<AvailabilityResponse>(`${this.base}/trainers/me/availability/`); }
-  setAvailability(slots: AvailabilitySlot[]): Observable<AvailabilityResponse> {
-    return this.http.put<AvailabilityResponse>(`${this.base}/trainers/me/availability/`, { slots });
-  }
-  myTimeOff(): Observable<TimeOffRequest[]> { return this.http.get<TimeOffRequest[]>(`${this.base}/trainers/me/time-off/`); }
-  requestTimeOff(body: {kind: TimeOffKind; date_from: string; date_to: string; note: string}): Observable<TimeOffRequest> {
-    return this.http.post<TimeOffRequest>(`${this.base}/trainers/me/time-off/`, body);
-  }
-
   // Week 14 endpoints. Existing API signatures remain unchanged.
   exercises(): Observable<Exercise[]> { return this.http.get<Exercise[]>(`${this.base}/exercises/`); }
   fitnessPlan(): Observable<FitnessPlan> { return this.http.get<FitnessPlan>(`${this.base}/ai/workout-plan/`); }
@@ -122,4 +90,26 @@ export class ApiService {
     return this.http.post<Certificate>(`${this.base}/trainer/certificates/`,form);
   }
   removeTrainerCertificate(id:number): Observable<void> {return this.http.delete<void>(`${this.base}/trainer/certificates/${id}/`);}
+
+  // Trainer management APIs added after Week 14.
+  myTrainerProfile(): Observable<Trainer> { return this.http.get<Trainer>(`${this.base}/trainers/me/`); }
+  updateTrainerProfile(body:{working_hours?:string;phone?:string;photo?:string;bio?:string;experience_years?:number}): Observable<Trainer> {
+    return this.http.patch<Trainer>(`${this.base}/trainers/me/`,body);
+  }
+  trainerMyBookings(): Observable<Booking[]> { return this.http.get<Booking[]>(`${this.base}/trainers/me/bookings/`); }
+  trainerAvailability(): Observable<AvailabilitySummary> { return this.http.get<AvailabilitySummary>(`${this.base}/trainers/me/availability/`); }
+  saveTrainerAvailability(slots:AvailabilitySlot[]): Observable<AvailabilitySummary> {
+    return this.http.put<AvailabilitySummary>(`${this.base}/trainers/me/availability/`,{slots});
+  }
+  trainerLeaves(): Observable<LeaveRequest[]> { return this.http.get<LeaveRequest[]>(`${this.base}/trainers/me/time-off/`); }
+  requestTrainerLeave(kind:'vacation'|'sick',date_from:string,date_to:string,note:string): Observable<LeaveRequest> {
+    return this.http.post<LeaveRequest>(`${this.base}/trainers/me/time-off/`,{kind,date_from,date_to,note});
+  }
+  adminCreateTrainer(body:NewTrainer): Observable<Trainer> { return this.http.post<Trainer>(`${this.base}/admin/trainers/`,body); }
+  adminLeaves(status=''): Observable<LeaveRequest[]> {
+    return this.http.get<LeaveRequest[]>(`${this.base}/admin/time-off/`,{params:status?{status}:{}});
+  }
+  decideTrainerLeave(id:number,status:'approved'|'declined'|'pending'): Observable<LeaveRequest> {
+    return this.http.patch<LeaveRequest>(`${this.base}/admin/time-off/${id}/`,{status});
+  }
 }

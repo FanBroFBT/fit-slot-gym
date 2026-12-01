@@ -63,12 +63,11 @@ class Command(BaseCommand):
         
         demo = User.objects.create_user("member@gym.kz", "member@gym.kz", "member123")
         Profile.objects.create(user=demo, role="member", member=members[0])
-
-        demo_trainer_user = User.objects.create_user("trainer@gym.kz", "trainer@gym.kz", "trainer123")
-        Profile.objects.create(user=demo_trainer_user, role="trainer", trainer=trainers[0])
+        demo_trainer = User.objects.create_user('trainer@gym.kz','trainer@gym.kz','trainer123')
+        Profile.objects.create(user=demo_trainer,role='trainer',trainer=trainers[0])
         for weekday in range(5):
-            TrainerAvailability.objects.create(trainer=trainers[0], weekday=weekday, start_time="08:00", end_time="14:00")
-        TrainerAvailability.objects.create(trainer=trainers[0], weekday=5, start_time="09:00", end_time="12:00")
+            TrainerAvailability.objects.create(trainer=trainers[0],weekday=weekday,start_time='08:00',end_time='14:00')
+        TrainerAvailability.objects.create(trainer=trainers[0],weekday=5,start_time='09:00',end_time='12:00')
         
         active, weights, used = [m for m in members if m.membership_status == "Active"], [5, 3, 2, 2, 1, 1], set()
         created = 0
@@ -96,5 +95,4 @@ class Command(BaseCommand):
             )
             created += 1
             
-        self.stdout.write(self.style.SUCCESS(
-            "Seeded with photos! Accounts: admin@gym.kz / admin123, member@gym.kz / member123, trainer@gym.kz / trainer123"))
+        self.stdout.write(self.style.SUCCESS("Seeded with photos! Accounts: admin@gym.kz / admin123 and member@gym.kz / member123, trainer@gym.kz / trainer123"))

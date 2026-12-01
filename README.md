@@ -1,27 +1,36 @@
-# FitSlot — Week 13 Integrated Demo
+# FitSlot — Final Week 14 + Trainer Management
 
-Full-stack gym booking system for Almaty (KZT), built with Django REST Framework and Angular standalone components.
+**Full source project** — Django REST Framework backend and Angular frontend.
 
-> **Version warning:** This deliverable was built from a previously supplied `gym.zip` source snapshot. The live GitHub `main` has additional changes and cannot be safely overwritten with this ZIP. Read `WEEK13_REPORT.md` before merging.
+- Upstream repository: https://github.com/FanBroFBT/fit-slot-gym
+- Upstream commit checked: `d1316aff586565328608c65b81639765218f4dcb` (2026-12-01)
+- This ZIP is **not** a git clone and intentionally contains no `.git` directory, `.env` secrets, database, node_modules or `.venv`.
+- This is an integrated source release with additional fixes; some new modules are organized differently than on `main`.
+- Python/TypeScript parsing was checked. Full Django integration test and Angular production build **must be run on your machine** because package downloads were unavailable in the creation environment.
 
-## Backend (Windows PowerShell)
+## Features
+
+**Member:** authentication, profile, booking / cancellation / rescheduling, group and individual sessions, wallet & memberships, subscriptions, trainers, reviews, notifications, AI Coach, exercise library, goal-based fitness plans, weekly report, waitlist, signed QR booking passes.
+
+**Trainer:** trainer account, profile, certificate uploads, booking list, QR attendance verification, one-off days off, recurring weekly availability (30h minimum), vacation/sick-leave requests.
+
+**Admin:** bookings, members, trainer account creation, approve/decline vacation or sick leave. An approval is blocked while future paid/confirmed appointments overlap the requested leave; reschedule/cancel those appointments first.
+
+## Start on Windows — normal commands (no .ps1 required)
+
+Open the folder in VS Code. In **Terminal 1**:
 
 ```powershell
 cd backend
-py -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python manage.py makemigrations
-python manage.py migrate
-python manage.py seed
-python manage.py test
-python manage.py runserver
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py runserver
 ```
 
-The `seed` step is only for an empty demo database. On an existing database, only run migrations and preserve your data.
-
-## Frontend (a second terminal)
+In **Terminal 2** (from the project root):
 
 ```powershell
 cd frontend
@@ -29,44 +38,42 @@ npm ci
 npm start
 ```
 
-Open <http://localhost:4200>. The Angular proxy routes `/api` to Django at <http://127.0.0.1:8000>.
+Open http://localhost:4200 (backend: http://localhost:8000/api/).
 
-For a static production build run `npx ng build`. Before deployment, configure `SECRET_KEY`, set `DEBUG=0`, configure `ALLOWED_HOSTS`, use HTTPS and a production-grade database, and enable suitable deployment monitoring. Do not commit `.env` or real provider keys.
+**New database demo only:** from `backend` run `.\.venv\Scripts\python.exe manage.py seed` before starting the server. **Do not seed an existing database containing data you want to keep.** Demo: `member@gym.kz` / `member123`, `admin@gym.kz` / `admin123`, `trainer@gym.kz` / `trainer123`. Change demo passwords when using beyond a local demo.
 
-## Demo accounts
+AI is optional. Add your provider API key only to `backend/.env`, never GitHub.
 
-- Member: `member@gym.kz` / `member123`
-- Admin: `admin@gym.kz` / `admin123`
+## Full validation before GitHub upload
 
-Demo accounts are for local development only. In production, replace all demo credentials.
-
-## Features
-
-- Token-based member/admin login, password validation and 5/min login throttling
-- Individual training: 5000 KZT per session (exclusive trainer slot)
-- Group training: 2500 KZT per person, maximum six participants per trainer/slot
-- Transactional payments and wallet/subscriptions; no double charge for rescheduling
-- 100% refund at least 24 hours before, 50% from 2–24 hours, no cancellation under 2 hours
-- Cross-trainer member overlap prevention, loyalty 10% cashback on fifth paid booking
-- Notification bell, reminders, member-owned notifications and read/unread API
-- Trainer profiles with review breakdown, bio, experience and demo certificates
-- AI Coach: DeepSeek, Groq, Gemini or local database-based fallback
-- Kazakh, Russian, English UI labels, dark/light/neon theme settings
-
-## Endpoint examples
-
-`GET /api/trainers/`, `GET /api/trainers/T-01/`, `GET /api/trainers/T-01/slots/?date=YYYY-MM-DD&training_type=group`, `POST /api/bookings/`, `GET /api/notifications/`, `POST /api/notifications/read/`, `POST /api/ai/chat/`.
-
-```json
-{
-  "trainer_id": "T-01",
-  "session_start": "2026-11-25 14:00",
-  "training_type": "group",
-  "payment_method": "Card",
-  "simulate_payment_failure": false
-}
+```powershell
+cd backend
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py test bookings --noinput
+cd ..\frontend
+npm run build
 ```
 
-AI Chat request: `{ "message": "Recommend a yoga trainer", "lang": "en" }`. Requires `Authorization: Token <token>`. The fallback works without any provider key; to use DeepSeek put `DEEPSEEK_API_KEY=...` in `backend/.env`. Keys must never be placed in Angular code. The configured AI provider receives contextual information about the signed-in user, including wallet and workout statistics, so obtain the appropriate user consent before enabling a provider in a real deployment.
+These commands should pass **before merging into `main`**. If the checks fail, review the error rather than overriding it.
 
-See `WEEK13_REPORT.md` for modified paths, migration warnings, test results and 5-student defense summaries.
+## Routes added
+
+- Member: `/exercises`, `/fitness-plan`, `/waitlist`, `/my-bookings`
+- Trainer: `/trainer` (weekly schedule and leave plus full workspace), `/trainer-workspace`
+- Admin: `/admin`, `/admin/team`
+
+Week 14 APIs and new Trainer Management API routes are defined in `backend/bookings/urls.py`. New portal views are in `backend/bookings/latest_views.py`. Keep **all** migration files through `0009_trainer_availability_leave.py` unchanged after applying them to a database.
+
+## GitHub integration
+
+This package has no `.git`. **Do not run `git init` in this extracted folder and push over an existing repo history.** Clone the original repository and copy the updated source files into a feature branch. The steps are in [PUSH_GUIDE_KK.md](PUSH_GUIDE_KK.md).
+
+## Limitations
+
+- This is a university MVP, not a bank payment integration. Wallet demo top-ups must not be represented as real charges.
+- Weekly workout plans are rule-based; Groq is optional for report text.
+- QR camera scanning uses the browser's BarcodeDetector and may need manual token entry on unsupported browsers.
+- Waiting-list notifications do **not** hold a place or charge a user automatically.
+- SQLite booking concurrency needs production-level load testing if moving beyond a demo.
+- For production use, configure a real Django SECRET_KEY, `DEBUG=0`, secure cookies and database, server-side file scanning, persistent cloud storage and HTTPS.

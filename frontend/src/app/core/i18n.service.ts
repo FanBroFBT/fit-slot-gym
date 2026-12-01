@@ -135,7 +135,7 @@ export const DICTIONARY: Record<string, Phrase> = {
   'Weekly availability': { kk: 'Апталық қолжетімділік', ru: 'Недельный график' },
   'Mark the hours you are free to train. At least': { kk: 'Жаттыға алатын сағаттарыңызды белгілеңіз. Кемінде', ru: 'Отметьте часы, когда вы свободны. Минимум' },
   'h per week required': { kk: ' сағат/аптасына қажет', ru: ' ч/неделю обязательно' },
-  'I am free this day': { kk: 'Бұл күні боссын', ru: 'Свободен в этот день' },
+  'I am free this day': { kk: 'Бұл күні боспын', ru: 'Свободен в этот день' },
   'this week': { kk: 'осы апта', ru: 'на этой неделе' },
   'Save schedule': { kk: 'Кестені сақтау', ru: 'Сохранить график' },
   'Vacation & sick leave': { kk: 'Демалыс және ауру демалысы', ru: 'Отпуск и больничный' },

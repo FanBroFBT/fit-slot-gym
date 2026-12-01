@@ -1,4 +1,4 @@
-# FitSlot source only - no local environments or secrets
+# Python environments and generated files
 .venv/
 venv/
 env/
@@ -12,6 +12,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .python_libs/
+
+# Frontend build/dependencies
 node_modules/
 **/node_modules/
 dist/
@@ -20,6 +22,8 @@ dist/
 **/.angular/
 coverage/
 **/coverage/
+
+# Secrets and local database files
 .env
 .env.*
 **/.env
@@ -30,22 +34,16 @@ coverage/
 *.sqlite3-shm
 *.sqlite3-wal
 *.sqlite3-journal
-*.log
-*.tmp
-.DS_Store
-Thumbs.db
-
-# Uploaded certificate files may contain private information.
 **/media/
 
-# Archives and local IDE settings
+# Local editor and OS artifacts
+.vscode/
+**/.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
 *.zip
 *.rar
 *.7z
-.vscode/
-.idea/
-*.zip
-*.rar
-*.7z
-.vscode/
-.idea/

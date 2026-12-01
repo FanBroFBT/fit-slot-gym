@@ -1,10 +1,8 @@
-export type Role = 'member' | 'trainer' | 'admin';
+export type Role = 'member' | 'admin' | 'trainer';
 export type TrainingType = 'individual' | 'group';
 export type BookingStatus = 'Confirmed' | 'Cancelled' | 'Completed';
 export type MembershipStatus = 'Active' | 'Frozen' | 'Expired';
-export type TimeOffKind = 'vacation' | 'sick';
-export type TimeOffStatus = 'pending' | 'approved' | 'declined';
-export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; trainer_id?: string | null; }
+export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; }
 export interface Certificate { id: number; title: string; issuer: string; year: number; credential_id: string; file?: string | null; }
 export interface Trainer {
   trainer_id: string; full_name: string; specialization: string; working_hours: string;
@@ -15,7 +13,7 @@ export interface Trainer {
 }
 export interface Slot {
   time: string; available: boolean; spots_taken: number; max_capacity: number;
-  remaining_spots: number; slot_mode: TrainingType | null;
+  remaining_spots: number; slot_mode: TrainingType | null; waitlist_eligible?: boolean;
 }
 export interface SlotsResponse { trainer_id: string; date: string; slots: Slot[]; }
 export interface Booking {
@@ -54,21 +52,18 @@ export interface Wallet {
   balance_kzt: number; subscription_until: string | null; has_subscription: boolean;
   plans: Plan[]; session_price_kzt: number; transactions: WalletTransaction[];
 }
-export interface AvailabilitySlot { id?: number; weekday: number; start_time: string; end_time: string; hours?: number; }
-export interface AvailabilityResponse { slots: AvailabilitySlot[]; total_hours: number; min_required_hours: number; }
-export interface TimeOffRequest {
-  id: number; kind: TimeOffKind; date_from: string; date_to: string; note: string;
-  status: TimeOffStatus; created_at: string;
-}
-export interface AdminTimeOffRequest extends TimeOffRequest { trainer_id: string; trainer_name: string; }
-export interface CreateTrainerBody {
-  email: string; password: string; full_name: string; specialization: string; phone: string;
-  working_hours: string; bio: string; experience_years: number; photo?: string;
-}
 export interface MyStats {
-  total_sessions: number; total_hours: number; upcoming: number; spent_kzt: number;
+  total_sessions: number; total_hours: number; verified_attendance: number; explicit_completed: number; upcoming: number; spent_kzt: number;
   favorite_trainer: string | null;
   by_trainer: { trainer_id: string; trainer_name: string; sessions: number; hours: number }[];
   by_month: { month: string; sessions: number }[];
   loyalty_progress: number; loyalty_remaining: number;
 }
+
+// Trainer schedule and leave management, added in the December 1 upstream merge.
+export interface AvailabilitySlot { id?:number; weekday:number; start_time:string; end_time:string; hours?:number; }
+export interface AvailabilitySummary { slots:AvailabilitySlot[]; total_hours:number; min_required_hours:number; }
+export type TimeOffKind = 'vacation'|'sick';
+export type TimeOffStatus = 'pending'|'approved'|'declined';
+export interface LeaveRequest { id:number; kind:TimeOffKind; date_from:string; date_to:string; note:string; status:TimeOffStatus; created_at:string; trainer_id?:string; trainer_name?:string; }
+export interface NewTrainer { email:string;password:string;full_name:string;specialization:string;phone:string;working_hours:string;bio:string;photo:string;experience_years:number; }

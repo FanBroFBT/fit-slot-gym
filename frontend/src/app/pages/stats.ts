@@ -9,10 +9,15 @@ import { MyStats } from '../core/models';
     <h2>{{i18n.t('Workout Statistics')}}</h2>
     @if(data();as stats){
       <div class="grid grid-4 mt">
-        <div class="card"><p>{{i18n.t('Completed workouts')}}</p><h1>{{stats.total_sessions}}</h1></div>
+        <div class="card"><p>Past scheduled sessions</p><h1>{{stats.total_sessions}}</h1></div>
         <div class="card"><p>{{i18n.t('Training hours')}}</p><h1>{{stats.total_hours}}</h1></div>
         <div class="card"><p>{{i18n.t('Upcoming sessions')}}</p><h1>{{stats.upcoming}}</h1></div>
         <div class="card"><p>{{i18n.t('Total spent')}}</p><h1>{{stats.spent_kzt | number:'1.0-0'}} ₸</h1></div>
+      </div>
+      <div class="grid grid-3 mt">
+        <div class="card"><p>Verified QR attendance</p><h2>{{stats.verified_attendance}}</h2></div>
+        <div class="card"><p>Marked completed</p><h2>{{stats.explicit_completed}}</h2></div>
+        <div class="card"><p>Past scheduled ≠ attended</p><small class="muted">Only QR check-ins confirm attendance.</small></div>
       </div>
       <div class="card mt"><h3>🎁 {{i18n.t('Loyalty progress')}} {{stats.loyalty_progress}}/5</h3>
         <div class="progress"><div [style.width.%]="stats.loyalty_progress / 5 * 100"></div></div>

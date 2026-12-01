@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 
 from . import ai_coach, services
 from .clock import now_local
@@ -98,6 +99,15 @@ def serialize_plan(plan):
 
 class WeeklyReportView(APIView):
     permission_classes = [IsMemberRole]
+    # Prevent repeated external AI calls through the report endpoint.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'weekly_report'
+
+    def get_throttles(self):
+        # Reading local statistics should not consume the external-AI quota.
+        if self.request.query_params.get('ai', '0') != '1':
+            return []
+        return super().get_throttles()
 
     def get(self, request):
         member = request.user.profile.member
@@ -153,8 +163,10 @@ class WaitlistView(APIView):
             return Response({'error': 'invalid_data', 'message': 'Invalid trainer or session type.'}, status=422)
         trainer = Trainer.objects.select_for_update().get(pk=trainer.pk)
         member = request.user.profile.member
-        if member.membership_status != 'Active':
-            return Response({'error': 'inactive_membership'}, status=403)
+        try:
+            services.validate_membership(member, start.date())
+        except services.BookingError as exc:
+            return Response(exc.payload(), status=exc.http_status)
         try:
             services._validate_time(trainer, start)
             services._check_member_time_uniqueness(member, start)
@@ -183,7 +195,7 @@ class WaitlistCancelView(APIView):
 
     def delete(self, request, entry_id):
         entry = get_object_or_404(WaitlistEntry, pk=entry_id, member=request.user.profile.member)
-        if entry.status == 'waiting':
+        if entry.status in ('waiting', 'notified'):
             entry.status = 'cancelled'
             entry.save(update_fields=['status'])
         return Response({'id': entry.pk, 'status': entry.status})
