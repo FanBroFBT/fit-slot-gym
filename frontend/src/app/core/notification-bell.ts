@@ -12,7 +12,7 @@ import { I18nService } from './i18n.service';
   template: `
     <div class="bell-wrap">
       <button class="btn bell-button" type="button" aria-label="Notifications" [attr.aria-expanded]="open()" (click)="toggle()">
-        🔔 @if (data().unread_count) { <span class="bell-count">{{data().unread_count}}</span> }
+        🛎️ @if (data().unread_count) { <span class="bell-count">{{data().unread_count}}</span> }
       </button>
       @if (open()) {
         <div class="bell-panel" role="region" aria-label="Notifications">
@@ -52,6 +52,7 @@ export class NotificationBellComponent implements OnInit {
     this.refresh();
     interval(30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
   }
+  // Загружает актуальный список уведомлений
   refresh() { this.api.notifications().subscribe({ next: value => this.data.set(value) }); }
   toggle() { this.open.update(v => !v); if (this.open()) this.refresh(); }
   markOne(id: number) {
