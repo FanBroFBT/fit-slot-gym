@@ -117,11 +117,34 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
                     @if (trainingType() === 'group') { <small>{{s.available ? s.remaining_spots + ' ' + i18n.t('Remaining spots') : fullText()}}</small> }
                     @else { <small>{{s.available ? availableText() : fullText()}}</small> }
                   </button>
-                  @if(!s.available){<button class="btn btn-sm w14-wait-btn" type="button" (click)="joinWaitingList(s.time)" title="Notify me if a spot opens">+ Waitlist {{s.time}}</button>}
+                  @if (!s.available) {
+                    <button
+                      class="btn btn-sm w14-wait-btn"
+                      [class.w14-wait-joined]="isOnWaitlist(s.time)"
+                      type="button"
+                      [disabled]="isOnWaitlist(s.time) || waitlistBusy() === s.time"
+                      (click)="joinWaitingList(s.time)"
+                      title="Notify me if a spot opens">
+                      {{ isOnWaitlist(s.time) ? '✓ On Waitlist ' + s.time : (waitlistBusy() === s.time ? 'Joining…' : '+ Waitlist ' + s.time) }}
+                    </button>
+                  }
                 }
               </div>
             </div>
           } @empty { <p class="mt">{{i18n.t('No slots on this day.')}}</p> }
+          @if (currentTrainerWaitlist().length) {
+            <div class="fs-waitlist-banner mt-s">
+              <span>🔔 Your active waitlist alerts for {{t.full_name}}:</span>
+              <div class="fs-waitlist-tags">
+                @for (item of currentTrainerWaitlist(); track item.key) {
+                  <span class="chip on">
+                    {{item.date}} · {{item.time}} ({{item.type}})
+                    <button type="button" class="fs-wait-remove" (click)="removeFromWaitlist(item.key)" aria-label="Remove waitlist alert">×</button>
+                  </span>
+                }
+              </div>
+            </div>
+          }
           <p class="fs-calendar-note">● {{slotHint()}}</p>
         }
       </div>
@@ -299,6 +322,10 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
     .fs-calendar-heading,.fs-time-heading{display:flex;justify-content:space-between;align-items:center;gap:14px}.fs-calendar-heading h3{margin-top:5px}.fs-calendar-heading p{margin:0;font-size:.82rem}.fs-week-controls{display:flex;align-items:center;gap:9px;white-space:nowrap}.fs-week-controls span{font-size:.81rem;color:var(--muted)}
     .fs-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;margin:21px 0 26px}.fs-calendar-day{display:grid;justify-items:center;gap:4px;min-width:0;cursor:pointer;color:var(--text);background:var(--surface-2);border:1px solid var(--border);padding:13px 4px;border-radius:14px;transition:transform .18s,border-color .18s}.fs-calendar-day:hover{border-color:var(--primary);transform:translateY(-2px)}.fs-calendar-day.on{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}.fs-calendar-day span,.fs-calendar-day small{font-size:.7rem}.fs-calendar-day b{font-size:1.35rem;line-height:1.15}
     .fs-time-heading small{color:var(--muted)}.fs-time-group{margin:20px 0}.fs-time-label{font-size:.77rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}.fs-time-label small{margin-left:5px;color:var(--primary)}.fs-time-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}.fs-time-chip{display:grid;gap:4px;justify-items:center;cursor:pointer;background:var(--surface-2);color:var(--text);border:1px solid var(--border);padding:12px 9px;border-radius:12px;transition:border-color .15s,transform .15s}.fs-time-chip b{font-size:1rem}.fs-time-chip small{font-size:.66rem;color:var(--muted)}.fs-time-chip:hover:not(:disabled){transform:translateY(-2px);border-color:var(--primary)}.fs-time-chip.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 16%,var(--surface))}.fs-time-chip:disabled{opacity:.42;cursor:not-allowed}.fs-time-skeleton{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}.fs-time-skeleton .skeleton{height:64px}.fs-calendar-note{font-size:.74rem;color:var(--muted);margin:18px 0 0}
+    .w14-wait-joined{border-color:var(--ok);color:var(--ok);opacity:.85;cursor:default}
+    .fs-waitlist-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);font-size:.82rem}
+    .fs-waitlist-tags{display:flex;flex-wrap:wrap;gap:6px}
+    .fs-wait-remove{background:none;border:none;color:inherit;font-weight:800;margin-left:6px;cursor:pointer;padding:0 2px}
     .fs-checkout-summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:15px;border:1px solid var(--border);background:var(--surface-2);border-radius:13px}.fs-checkout-summary span{color:var(--muted);font-size:.82rem}.fs-checkout-summary b{margin-left:auto;color:var(--primary);font-size:1.2rem}.fs-confirm{min-width:200px}
     .fs-booking-success{text-align:center;position:relative;overflow:hidden;isolation:isolate;padding:30px 18px 36px}.fs-success-glow{position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse 300px 200px at 50% 30%,var(--glow),transparent)}.fs-success-mascot{display:block;width:140px;height:190px;object-fit:contain;margin:0 auto 5px;animation:fs-success-pop .7s cubic-bezier(.2,.8,.2,1) both}.fs-success-mark{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ok);color:var(--primary-ink);font-size:1.5rem;font-weight:900}.fs-booking-success h1{margin:16px 0 9px}.fs-booking-success p{max-width:540px;margin:0 auto 20px}.fs-success-details{display:grid;justify-content:center;gap:4px;padding:15px;border:1px solid var(--border);border-radius:15px;background:var(--surface-2);max-width:420px;margin:20px auto}.fs-success-details span,.fs-success-details small{color:var(--muted)}
     @keyframes fs-success-pop{from{opacity:0;transform:translateY(25px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -343,6 +370,13 @@ export class BookComponent implements OnInit, OnDestroy {
   slots = signal<Slot[]>([]);
   time = signal<string | null>(null);
   loading = signal(false); busy = signal(false);
+  waitlistBusy = signal<string | null>(null);
+  joinedWaitlist = signal<{ key: string; trainerId: string; date: string; time: string; type: TrainingType }[]>([]);
+  currentTrainerWaitlist = computed(() => {
+    const t = this.trainer();
+    if (!t) return [];
+    return this.joinedWaitlist().filter(w => w.trainerId === t.trainer_id);
+  });
   result = signal<Booking | null>(null);
   error = signal<ApiError | null>(null);
   method = 'Card'; simulateFailure = false;
@@ -398,10 +432,37 @@ export class BookComponent implements OnInit, OnDestroy {
     this.date.set(d); const offset = this.days.findIndex(day => day.value === d); if (offset >= 0) this.weekOffset.set(offset >= 7 ? 1 : 0); this.wantedTime = t; this.time.set(null); this.error.set(null); this.loadSlots();
   }
 
-  joinWaitingList(slotTime:string){const t=this.trainer();if(!t)return;
+  private waitlistKey(slotTime: string) {
+    const t = this.trainer();
+    return `${t?.trainer_id ?? ''}|${this.date()}|${slotTime}|${this.trainingType()}`;
+  }
+
+  isOnWaitlist(slotTime: string) {
+    const key = this.waitlistKey(slotTime);
+    return this.joinedWaitlist().some(w => w.key === key);
+  }
+
+  removeFromWaitlist(key: string) {
+    this.joinedWaitlist.update(list => list.filter(w => w.key !== key));
+  }
+
+  joinWaitingList(slotTime:string){
+    const t=this.trainer();
+    if(!t || this.isOnWaitlist(slotTime))return;
+    const key = this.waitlistKey(slotTime);
+    this.waitlistBusy.set(slotTime);
     this.api.joinWaitlist(t.trainer_id,`${this.date()} ${slotTime}`,this.trainingType()).subscribe({
-      next:()=>this.toast.show('Added to waiting list. We will notify you when a spot opens.','success'),
-      error:e=>this.toast.show(e.error?.message||e.error?.error||'Cannot join waitlist.','error')});}
+      next:()=>{
+        this.waitlistBusy.set(null);
+        this.joinedWaitlist.update(list => [...list, { key, trainerId: t.trainer_id, date: this.date(), time: slotTime, type: this.trainingType() }]);
+        this.toast.show('Added to waiting list. We will notify you when a spot opens.','success');
+      },
+      error:e=>{
+        this.waitlistBusy.set(null);
+        this.toast.show(e.error?.message||e.error?.error||'Cannot join waitlist.','error');
+      }
+    });
+  }
 
   confirm() {
     const t = this.trainer(), time = this.time();
@@ -453,4 +514,3 @@ export class BookComponent implements OnInit, OnDestroy {
   loadTrainersError(){const l=this.i18n.lang();return l==='kk'?'Тренерлер жүктелмеді.':l==='ru'?'Не удалось загрузить тренеров.':'Could not load trainers.';}
   emptyTrainersText(){const l=this.i18n.lang();return l==='kk'?'Әзірге тренерлер жоқ.':l==='ru'?'Пока нет тренеров.':'No trainers yet.';}
 }
-
