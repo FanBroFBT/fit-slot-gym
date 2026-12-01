@@ -74,15 +74,15 @@ class TrainerCertificate(models.Model):
     issuer = models.CharField(max_length=150)
     year = models.PositiveSmallIntegerField()
     credential_id = models.CharField(max_length=100, blank=True)
-    file = models.FileField(upload_to='certificates/', blank=True, null=True)
+    file = models.FileField(blank=True, null=True, upload_to='certificates/')
     class Meta:
         ordering = ['-year', 'title']
 
 
+
 class TrainerAvailability(models.Model):
-    """A recurring weekly slot during which a trainer declares themselves free for sessions."""
-    WEEKDAYS = [(0, 'Monday'), (1, 'Tuesday'), (2, 'Wednesday'), (3, 'Thursday'),
-                (4, 'Friday'), (5, 'Saturday'), (6, 'Sunday')]
+    """Recurring weekly hours when a trainer accepts sessions."""
+    WEEKDAYS = [(i, n) for i, n in enumerate(('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'))]
     trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='availability')
     weekday = models.PositiveSmallIntegerField(choices=WEEKDAYS)
     start_time = models.TimeField()
@@ -92,13 +92,11 @@ class TrainerAvailability(models.Model):
         ordering = ['weekday', 'start_time']
 
     def hours(self):
-        today = date(2000, 1, 1)
-        delta = datetime.combine(today, self.end_time) - datetime.combine(today, self.start_time)
-        return max(0.0, delta.total_seconds() / 3600)
+        return max(0, (datetime.combine(date(2000,1,1),self.end_time)-datetime.combine(date(2000,1,1),self.start_time)).total_seconds()/3600)
 
 
 class TrainerLeave(models.Model):
-    """A vacation/sick-leave request a trainer sends to the administrator."""
+    """Trainer vacation or sick-leave request reviewed by an administrator."""
     KINDS = [('vacation', 'Vacation'), ('sick', 'Sick leave')]
     STATUSES = [('pending', 'Pending'), ('approved', 'Approved'), ('declined', 'Declined')]
     trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='time_off')

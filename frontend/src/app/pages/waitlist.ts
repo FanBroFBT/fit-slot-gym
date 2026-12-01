@@ -12,8 +12,11 @@ import { WaitlistEntry } from '../core/week14.models';
   @else if(error()){<div class="card mt">{{error()}}</div>}
   @else{<div class="grid grid-2 mt">@for(e of entries();track e.id){<div class="card w14-wait-entry"><div class="row between"><span class="w14-name">{{e.trainer_name}}</span>
     <span class="badge">{{e.status}}</span></div><p>◷ {{e.session_start}} · {{e.training_type}}</p>
-    @if(e.status==='waiting'){<button class="btn btn-sm" type="button" (click)="cancel(e)">Leave waiting list</button>}
-    @if(e.status==='notified'){<p class="w14-info">A time has opened. Book now if it is still available.</p><a class="btn btn-primary btn-sm" routerLink="/book" [queryParams]="{trainer:e.trainer_id,training_type:e.training_type,date:e.session_start.slice(0,10),time:e.session_start.slice(11,16)}">Book slot ↗</a>}
+    @if(e.status==='waiting' || e.status==='notified'){<button class="btn btn-sm" type="button" (click)="cancel(e)">Leave waiting list</button>}
+    @if(e.status==='notified'){
+      <p class="w14-info">You were notified about an opening. The seat is not reserved; if it is full again, you may rejoin the queue.</p>
+      <a class="btn btn-primary btn-sm" routerLink="/book" [queryParams]="{trainer:e.trainer_id,training_type:e.training_type,date:e.session_start.slice(0,10),time:e.session_start.slice(11,16)}">Book slot ↗</a>
+      <button class="btn btn-sm" type="button" (click)="rejoin(e)">Rejoin if full</button>}
     </div>} @empty{<div class="card">No waiting list requests yet. Choose a fully booked time on the Booking page.</div>}</div>}
   `,styles:`
   .w14-header{border-radius:25px;border:1px solid var(--border);padding:30px;background:radial-gradient(circle at right,var(--glow),transparent 55%),var(--surface)}
@@ -26,4 +29,6 @@ export class WaitlistComponent implements OnInit {
   ngOnInit(){this.load();}
   load(){this.loading.set(true);this.error.set('');this.api.waitlist().subscribe({next:x=>{this.entries.set(x);this.loading.set(false);},error:()=>{this.loading.set(false);this.error.set('Could not load waiting list.');}})}
   cancel(e:WaitlistEntry){this.api.cancelWaitlist(e.id).subscribe({next:()=>this.load(),error:()=>this.error.set('Could not leave the waitlist.')});}
+  rejoin(e:WaitlistEntry){this.error.set('');this.api.joinWaitlist(e.trainer_id,e.session_start,e.training_type as 'individual'|'group')
+    .subscribe({next:()=>this.load(),error:x=>this.error.set(x.error?.message||'If the slot is open, book it instead of joining the queue.')});}
 }

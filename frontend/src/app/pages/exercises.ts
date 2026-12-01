@@ -11,7 +11,7 @@ import { Exercise } from '../core/week14.models';
     @if (showPersonalize()) {
       <section class="card mt w14-personal" aria-label="Personalize your training">
         <h2>Personalize your training</h2>
-        <p>Enter your measurements and preferences for exercise suggestions. All fields are optional except goal and experience.</p>
+        <p>Enter your preferences for exercise suggestions. Measurements are optional; goal and experience are required.</p>
         <form (submit)="$event.preventDefault(); applyPreferences()">
           <div class="w14-fields">
             <label>Height (cm)<input type="number" min="80" max="250" step="0.1" placeholder="e.g. 165" [value]="height()" (input)="height.set($any($event.target).value)"></label>
@@ -29,7 +29,7 @@ import { Exercise } from '../core/week14.models';
             <button class="btn" type="button" (click)="skipPreferences()">Skip for now</button>
           </div>
         </form>
-        <small>Measurements stay on this page and are not sent to the server. Suggestions are general training guidance, not medical advice.</small>
+        <small>Measurements stay on this page and are not sent to the server. Suggestions are general guidance, not medical advice.</small>
       </section>
     } @else {
       <div class="card mt w14-personal">
@@ -96,33 +96,31 @@ export class ExercisesComponent implements OnInit {
   });
   applyPreferences(){
     if(!['muscle','weight','fitness'].includes(this.goal()) || !['beginner','intermediate'].includes(this.experience())) return;
-    this.preferences.set({height:this.height()?Number(this.height()):null,weight:this.weight()?Number(this.weight()):null,goal:this.goal(),experience:this.experience()});
+    const h=Number(this.height()),w=Number(this.weight());
+    this.preferences.set({height:this.height()&&h>=80&&h<=250?h:null,weight:this.weight()&&w>=20&&w<=350?w:null,goal:this.goal(),experience:this.experience()});
     this.showPersonalize.set(false);
   }
-  skipPreferences(){
-    this.preferences.set(null); this.height.set(''); this.weight.set(''); this.goal.set(''); this.experience.set('');
-    this.showPersonalize.set(false);
-  }
+  skipPreferences(){this.preferences.set(null);this.height.set('');this.weight.set('');this.goal.set('');this.experience.set('');this.showPersonalize.set(false);}
   score(e:Exercise){
-    const p=this.preferences(); if(!p) return 0;
+    const p=this.preferences();if(!p)return 0;
     let score=e.difficulty===p.experience?3:0;
-    if(p.experience==='beginner' && e.difficulty!=='beginner') return -1;
-    if(p.goal==='muscle' && e.muscle_group!=='cardio') score+=2;
-    if(p.goal==='weight' && ['cardio','full body'].includes(e.muscle_group)) score+=2;
-    if(p.goal==='fitness' && ['core','full body','cardio'].includes(e.muscle_group)) score+=2;
+    if(p.experience==='beginner'&&e.difficulty!=='beginner')return -1;
+    if(p.goal==='muscle'&&e.muscle_group!=='cardio')score+=2;
+    if(p.goal==='weight'&&['cardio','full body'].includes(e.muscle_group))score+=2;
+    if(p.goal==='fitness'&&['core','full body','cardio'].includes(e.muscle_group))score+=2;
     return score;
   }
   recommended(e:Exercise){return this.score(e)>=3;}
   guidance(e:Exercise){
     const name=e.name.toLowerCase();
     let tip=e.muscle_group==='cardio'?'Build endurance at a comfortable pace.':'Build strength and movement control with a comfortable resistance.';
-    if(/step.?up/.test(name)) tip='Build leg strength and balance. Choose a stable step height that allows controlled movement.';
-    else if(/bench press/.test(name)) tip='Train chest, shoulders and triceps. Keep feet supported and start with a manageable load.';
-    else if(/squat|lunge/.test(name)) tip='Train lower-body strength. Adjust stance and depth to your comfortable range of motion.';
+    if(/step.?up/.test(name))tip='Build leg strength and balance. Choose a stable step height.';
+    else if(/bench press/.test(name))tip='Train chest, shoulders and triceps. Keep feet supported and start with a manageable load.';
+    else if(/squat|lunge/.test(name))tip='Train lower-body strength. Adjust stance and depth to your comfortable range of motion.';
     const p=this.preferences();
-    if(p?.height) tip+=' Adjust equipment and range of motion to your body proportions.';
-    if(p?.weight && /step.?up|squat|lunge|jump|push.?up/.test(name)) tip+=' Bodyweight contributes to resistance; use support or an easier variation if needed.';
-    if(p?.experience==='beginner') tip+=' Start slowly and prioritize technique.';
+    if(p?.height)tip+=' Adjust equipment and range of motion to your proportions.';
+    if(p?.weight&&/step.?up|squat|lunge|jump|push.?up/.test(name))tip+=' Use support or an easier variation if needed.';
+    if(p?.experience==='beginner')tip+=' Start slowly and prioritize technique.';
     return tip;
   }
   ngOnInit(){this.load();}

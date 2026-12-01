@@ -124,3 +124,93 @@ class Week14ApiTests(TestCase):
         self.assertEqual(r.data['sessions_scheduled_in_past'],1)
         self.assertEqual(r.data['checked_in'],1)
         self.assertEqual(r.data['provider'],'local')
+
+
+class Week14RegressionTests(TestCase):
+    """Regressions found in the 2026-12-01 source audit."""
+    def setUp(self):
+        self.coach = Trainer.objects.create(full_name='Trainer Test', specialization='Fitness',
+                                             working_hours='07:00-22:00')
+        self.member = Member.objects.create(full_name='Member Test', phone='+77000012345',
+                                            membership_status='Active')
+        self.user = User.objects.create_user('regression@example.com', password='TestPass123!')
+        self.trainer_user = User.objects.create_user('trainer-regression@example.com', password='TestPass123!')
+        Profile.objects.create(user=self.user, role='member', member=self.member)
+        Profile.objects.create(user=self.trainer_user, role='trainer', trainer=self.coach)
+        self.api = APIClient()
+        self.api.force_authenticate(user=self.user)
+        self.future = (now_local()+timedelta(days=3)).replace(hour=18,minute=0,second=0,microsecond=0)
+
+    def test_profile_shows_effective_expired_membership(self):
+        self.member.membership_end_date = now_local().date() - timedelta(days=1)
+        self.member.save(update_fields=['membership_end_date'])
+        response=self.api.get('/api/profile/')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.data['membership_status'],'Expired')
+
+    def test_expired_date_blocks_booking_even_when_status_is_active(self):
+        self.member.membership_end_date = now_local().date()-timedelta(days=1)
+        self.member.save(update_fields=['membership_end_date'])
+        response = self.api.post('/api/bookings/', {'trainer_id':self.coach.pk,
+            'session_start':self.future.strftime('%Y-%m-%d %H:%M'), 'training_type':'individual',
+            'payment_method':'Card'},format='json')
+        self.assertEqual(response.status_code,403)
+        self.assertEqual(response.data['membership_status'],'Expired')
+        self.assertFalse(Booking.objects.filter(member=self.member).exists())
+
+    def test_membership_must_cover_future_session_date(self):
+        self.member.membership_end_date = now_local().date()+timedelta(days=1)
+        self.member.save(update_fields=['membership_end_date'])
+        with self.assertRaises(services.BookingError) as raised:
+            services.create_booking(self.member,self.coach,self.future)
+        self.assertEqual(raised.exception.code,'membership_inactive')
+
+    def test_expired_member_cannot_join_waitlist(self):
+        Booking.objects.create(member=Member.objects.create(full_name='Other',phone='1'),
+                               trainer=self.coach,session_start=self.future,status='Confirmed')
+        self.member.membership_end_date=now_local().date()-timedelta(days=1)
+        self.member.save(update_fields=['membership_end_date'])
+        response=self.api.post('/api/waitlist/', {'trainer_id':self.coach.pk,
+            'session_start':self.future.strftime('%Y-%m-%d %H:%M'), 'training_type':'individual'},format='json')
+        self.assertEqual(response.status_code,403)
+        self.assertFalse(WaitlistEntry.objects.filter(member=self.member).exists())
+
+    def test_notified_waitlist_entry_can_be_cancelled(self):
+        entry=WaitlistEntry.objects.create(member=self.member,trainer=self.coach,
+                                          session_start=self.future,training_type='group',status='notified')
+        response=self.api.delete(f'/api/waitlist/{entry.pk}/')
+        self.assertEqual(response.status_code,200)
+        entry.refresh_from_db()
+        self.assertEqual(entry.status,'cancelled')
+
+    def test_closed_trainer_day_does_not_advertise_waitlist(self):
+        TrainerTimeOff.objects.create(trainer=self.coach,day=self.future.date(),reason='Vacation')
+        response=self.api.get(f'/api/trainers/{self.coach.pk}/slots/?date={self.future.date()}')
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(all(not s['waitlist_eligible'] for s in response.data['slots']))
+
+    def test_statistics_distinguish_past_booking_and_real_checkin(self):
+        past=now_local()-timedelta(days=1)
+        first=Booking.objects.create(member=self.member,trainer=self.coach,session_start=past)
+        response=self.api.get('/api/stats/my/')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.data['verified_attendance'],0)
+        self.assertEqual(response.data['total_sessions'],1)
+        Attendance.objects.create(booking=first,checked_by=self.trainer_user)
+        response=self.api.get('/api/stats/my/')
+        self.assertEqual(response.data['verified_attendance'],1)
+
+    def test_ai_report_local_stats_not_throttled_by_ai_quota(self):
+        response=self.api.get('/api/ai/weekly-report/')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.data['provider'],'local')
+
+    def test_waitlist_available_flag_only_for_occupied_future_slots(self):
+        free=self.api.get(f'/api/trainers/{self.coach.pk}/slots/?date={self.future.date()}')
+        self.assertTrue(any(s['available'] and not s['waitlist_eligible'] for s in free.data['slots']))
+        Booking.objects.create(member=Member.objects.create(full_name='Other',phone='2'),
+                               trainer=self.coach,session_start=self.future)
+        full=self.api.get(f'/api/trainers/{self.coach.pk}/slots/?date={self.future.date()}')
+        at=[x for x in full.data['slots'] if x['time']==self.future.strftime('%H:%M')][0]
+        self.assertFalse(at['available'])
+        self.assertTrue(at['waitlist_eligible'])

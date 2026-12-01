@@ -12,9 +12,13 @@ def _read_local_secret(name):
             return row.split('=', 1)[1].strip().strip('\"').strip("'")
     return ''
 
-SECRET_KEY = os.environ.get('SECRET_KEY') or _read_local_secret('SECRET_KEY') or 'dev-only-change-me'  # development fallback only
-DEBUG = os.environ.get("DEBUG", "1") == "1"
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+DEBUG = os.environ.get('DEBUG', '1') == '1'
+SECRET_KEY = os.environ.get('SECRET_KEY') or _read_local_secret('SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError('Set SECRET_KEY before using DEBUG=0.')
+    SECRET_KEY = 'dev-only-change-me'  # localhost only; setup script generates a unique key.
+ALLOWED_HOSTS = [x.strip() for x in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if x.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -48,7 +52,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"login": "5/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "5/min", "ai_chat": "12/min", "weekly_report": "6/hour"},
 }
 
 # Locally uploaded trainer certificate files (dev only).

@@ -16,10 +16,11 @@
         <a routerLink="/news" routerLinkActive="active">{{i18n.t('News')}}</a>
       } @else if (u.role === 'trainer') {
         <a routerLink="/trainer" routerLinkActive="active">{{i18n.t('My trainer profile')}}</a>
-        <a routerLink="/news" routerLinkActive="active">{{i18n.t('News')}}</a>
         <a routerLink="/trainer-workspace" routerLinkActive="active">Trainer Workspace</a>
+        <a routerLink="/news" routerLinkActive="active">News</a>
       } @else {
         <a routerLink="/admin" routerLinkActive="active">{{i18n.t('Dashboard')}}</a>
+        <a routerLink="/admin/team" routerLinkActive="active">Trainers & Leave</a>
       }
     </nav>
     <div class="user">

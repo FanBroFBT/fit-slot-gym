@@ -52,7 +52,6 @@ export class NotificationBellComponent implements OnInit {
     this.refresh();
     interval(30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
   }
-  // Загружает актуальный список уведомлений
   refresh() { this.api.notifications().subscribe({ next: value => this.data.set(value) }); }
   toggle() { this.open.update(v => !v); if (this.open()) this.refresh(); }
   markOne(id: number) {

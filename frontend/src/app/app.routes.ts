@@ -12,6 +12,7 @@ export const routes: Routes = [
   { path: 'book', canActivate: [roleGuard('member')], loadComponent: () => import('./pages/book').then(m => m.BookComponent) },
   { path: 'my-bookings', canActivate: [roleGuard('member')], loadComponent: () => import('./pages/my-bookings').then(m => m.MyBookingsComponent) },
   { path: 'admin', canActivate: [roleGuard('admin')], loadComponent: () => import('./pages/admin').then(m => m.AdminComponent) },
+  { path: 'admin/team', canActivate: [roleGuard('admin')], loadComponent: () => import('./pages/admin-trainers').then(m => m.AdminTrainersComponent) },
   { path: 'trainer', canActivate: [roleGuard('trainer')], loadComponent: () => import('./pages/trainer-dashboard').then(m => m.TrainerDashboardComponent) },
   
   // Жаңадан қосылған News беті (жүйеге кірген мүшелер немесе кез келген авторизацияланған қолданушы үшін)

@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/FanBroFBT/fit-slot-gym",
+  "upstream_main_commit_checked": "d1316aff586565328608c65b81639765218f4dcb",
+  "date": "2026-12-01",
+  "release": "Final Week 14 + Trainer Management",
+  "notes": "Integrated source release with fixes; not a byte-identical clone of upstream main. No runtime Django/Angular build in creation environment."
+}

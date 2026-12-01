@@ -32,14 +32,50 @@ def notify(member, title, message, kind, booking=None):
     return Notification.objects.create(member=member, title=title, message=message, notif_type=kind, booking=booking)
 
 
+def validate_membership(member, on_date=None):
+    """Check status AND expiration; a stale 'Active' label must not bypass expiry."""
+    day = on_date or now_local().date()
+    if member.membership_status != 'Active':
+        raise BookingError('membership_inactive', 'Membership is inactive.', 403,
+                           {'membership_status': member.membership_status})
+    if member.membership_end_date and member.membership_end_date < day:
+        raise BookingError('membership_inactive', 'Membership has expired for this date.', 403,
+                           {'membership_status': 'Expired'})
+
+
+def _trainer_day_unavailable(trainer, day):
+    """A confirmed day-off OR an approved trainer leave blocks new sessions."""
+    from .models import TrainerTimeOff, TrainerLeave
+    return (TrainerTimeOff.objects.filter(trainer=trainer, day=day).exists() or
+            TrainerLeave.objects.filter(trainer=trainer, status='approved',
+                                        date_from__lte=day,date_to__gte=day).exists())
+
+
+def _trainer_time_open(trainer, start):
+    """Use saved weekly hours if present; otherwise preserve legacy trainer working hours."""
+    from .models import TrainerAvailability
+    if TrainerAvailability.objects.filter(trainer=trainer).exists():
+        return TrainerAvailability.objects.filter(trainer=trainer,weekday=start.weekday(),
+                   start_time__lte=start.time(),end_time__gte=(start+timedelta(hours=SESSION_HOURS)).time()).exists()
+    begin,end=trainer.hours()
+    return (start.time()>=begin and (start+timedelta(hours=SESSION_HOURS)).time()<=end
+            and start.date()==(start+timedelta(hours=SESSION_HOURS)).date())
+
+
 def day_slots(trainer, day):
-    start, end = trainer.hours()
-    at, limit = datetime.combine(day, start), datetime.combine(day, end)
-    result = []
-    while at + timedelta(hours=SESSION_HOURS) <= limit:
-        result.append(at)
-        at += timedelta(hours=1)
-    return result
+    from .models import TrainerAvailability
+    week = TrainerAvailability.objects.filter(trainer=trainer)
+    if week.exists():
+        windows = week.filter(weekday=day.weekday()).values_list('start_time','end_time')
+    else:
+        windows = [trainer.hours()]
+    slots = set()
+    for begin,end in windows:
+        at, limit = datetime.combine(day,begin), datetime.combine(day,end)
+        while at+timedelta(hours=SESSION_HOURS)<=limit:
+            slots.add(at)
+            at+=timedelta(hours=1)
+    return sorted(slots)
 
 
 def slot_state(trainer, start):
@@ -58,8 +94,7 @@ def taken_slots(trainer, day):
 def slots_for_day(trainer, day, training_type='individual'):
     if training_type not in ('individual', 'group'):
         raise BookingError('invalid_training_type', 'Use individual or group.', 422)
-    from .models import TrainerTimeOff
-    day_off = TrainerTimeOff.objects.filter(trainer=trainer, day=day).exists()
+    day_off = _trainer_day_unavailable(trainer, day)
     states_by_start = {}
     for when, kind in Booking.objects.filter(trainer=trainer, session_start__date=day).exclude(status='Cancelled').values_list('session_start', 'training_type'):
         states_by_start.setdefault(when, []).append(kind)
@@ -74,7 +109,8 @@ def slots_for_day(trainer, day, training_type='individual'):
                      (mode is None or (training_type == 'group' and mode == 'group' and n < GROUP_CAPACITY)))
         rows.append({'time': start.strftime('%H:%M'), 'available': available,
                      'slot_mode': mode, 'spots_taken': n, 'max_capacity': capacity,
-                     'remaining_spots': max(0, capacity - n)})
+                     'remaining_spots': max(0, capacity - n),
+                     'waitlist_eligible': bool(not day_off and start > now and not available and n > 0)})
     return rows
 
 
@@ -109,16 +145,14 @@ def _check_member_time_uniqueness(member, start, exclude_booking_id=None):
 
 
 def _validate_time(trainer, start):
-    from .models import TrainerTimeOff
-    if TrainerTimeOff.objects.filter(trainer=trainer, day=start.date()).exists():
+    if _trainer_day_unavailable(trainer, start.date()):
         raise BookingError('trainer_day_off', 'Trainer is unavailable on this date.', 409)
     if start <= now_local():
         raise BookingError('past_time', 'Choose a future time.', 422)
     if start.minute or start.second or start.microsecond:
         raise BookingError('invalid_time', 'Sessions start on a full hour.', 422)
-    begin, end = trainer.hours()
-    if start.time() < begin or (start + timedelta(hours=1)).time() > end or start.date() != (start + timedelta(hours=1)).date():
-        raise BookingError('outside_hours', f'Trainer works {trainer.working_hours}.', 422)
+    if not _trainer_time_open(trainer,start):
+        raise BookingError('outside_hours', 'Trainer is unavailable outside their published weekly schedule.', 422)
 
 
 def _validate_capacity(trainer, start, training_type, exclude_booking_id=None):
@@ -137,8 +171,7 @@ def create_booking(member, trainer, start, method='Card', simulate_payment_failu
         raise BookingError('invalid_training_type', 'Use individual or group.', 422)
     Trainer.objects.select_for_update().get(pk=trainer.pk)
     member = Member.objects.select_for_update().get(pk=member.pk)
-    if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
+    validate_membership(member, start.date())
     _validate_time(trainer, start)
     price = GROUP_PRICE if training_type == 'group' else SESSION_PRICE
     if method == 'Membership' and not member.has_subscription(start.date()):
@@ -248,8 +281,7 @@ def buy_subscription(member, plan_key):
     if not plan:
         raise BookingError('invalid_data', 'Unknown subscription plan.', 422)
     member = Member.objects.select_for_update().get(pk=member.pk)
-    if member.membership_status != 'Active':
-        raise BookingError('membership_inactive', 'Membership is inactive.', 403)
+    validate_membership(member)
     if member.balance_kzt < plan['price']:
         raise BookingError('insufficient_funds', 'Not enough money in wallet.', 402)
     today = now_local().date()
@@ -282,7 +314,12 @@ def member_stats(member, months=6):
     by_month = [{'month': f'{y}-{m:02d}', 'sessions': sum(b.session_start.year == y and b.session_start.month == m for b in done)} for y, m in months_list]
     spent = sum((b.payment.amount_kzt for b in done if hasattr(b, 'payment')), Decimal('0'))
     streak = Booking.objects.filter(member=member, status__in=['Confirmed', 'Completed'], payment__amount_kzt__gt=0).count()
-    return {'total_sessions': len(done), 'total_hours': len(done), 'upcoming': qs.filter(status='Confirmed', session_start__gt=now).count(),
+    from .models import Attendance
+    verified_attendance = Attendance.objects.filter(booking__in=qs, booking__session_start__lte=now).count()
+    explicit_completed = qs.filter(status='Completed').count()
+    return {'total_sessions': len(done), 'total_hours': len(done),
+            'verified_attendance': verified_attendance, 'explicit_completed': explicit_completed,
+            'upcoming': qs.filter(status='Confirmed', session_start__gt=now).count(),
             'spent_kzt': float(spent), 'favorite_trainer': result[0]['trainer_name'] if result else None,
             'by_trainer': result, 'by_month': by_month, 'loyalty_progress': streak % 5, 'loyalty_remaining': 5 - streak % 5}
 
