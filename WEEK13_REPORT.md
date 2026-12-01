@@ -91,9 +91,9 @@ No `id` marks all the authenticated member's notifications as read.
 | Student | Deliverable | Defense explanation |
 |---|---|---|
 | **Azamat** | AI Fitness Coach | Built server-side AI integration supporting DeepSeek, Groq, Gemini and local fallback. The chatbot gets real trainer availability, ratings, member wallet and workout history. A validated `[TRAINER:T-01]` tag exposes a booking button on the Angular chat widget. |
-| **Esra** | Notifications + uniqueness | Added authenticated notification storage and bell dropdown, unread count and mark-as-read endpoints. Booking, refund and loyalty events trigger notifications. Reminder lookup generates at most one reminder per booking. Cross-trainer overlaps and loyalty progression are reflected in the UI. |
-| **Aruzhan** | Trainer profile | Added trainer bios, experience and certificate records, detailed trainer API and rating breakdown, client feedback and live slots. A member can select a time directly in the trainer drawer and continue to prefilled booking. |
-| **Rollan** | Group vs Individual | Added 5000-KZT individual and 2500-KZT group sessions, 6-person capacity rules, slot mode/spots information, duplicate prevention, transactional payment, and same-price refund/reschedule rules. |
+| **Aruzhan** | Notifications + uniqueness | Added authenticated notification storage and bell dropdown, unread count and mark-as-read endpoints. Booking, refund and loyalty events trigger notifications. Reminder lookup generates at most one reminder per booking. Cross-trainer overlaps and loyalty progression are reflected in the UI. |
+| **Rollan** | Trainer profile | Added trainer bios, experience and certificate records, detailed trainer API and rating breakdown, client feedback and live slots. A member can select a time directly in the trainer drawer and continue to prefilled booking. |
+| **Esra** | Group vs Individual | Added 5000-KZT individual and 2500-KZT group sessions, 6-person capacity rules, slot mode/spots information, duplicate prevention, transactional payment, and same-price refund/reschedule rules. |
 | **Tomiris** | QA and cleanup | Updated route query preselection, translation entries, protected `.env`/build folders, added migration and API/model tests for the new features and checked Python and Angular compilers. |
 
 ## Demo script for defense
