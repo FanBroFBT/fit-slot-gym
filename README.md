@@ -1,79 +1,47 @@
-# FitSlot — Final Week 14 + Trainer Management
+* **Lecture time:** Tuesday 17:00
+* **Group number and name:** Fit-Slot-Gym
+* **Team number:** Team 1
+* **Project name:** Gym Booking System
 
-**Full source project** — Django REST Framework backend and Angular frontend.
+| Student ID | GitHub username | My contribution |
+| :--- | :--- | :--- |
+| `21B030856` | `aruzhankudaikul` | Built 5 frontend pages (Login/Entry, Trainers Catalog, Booking, My Bookings, Admin Panel), client/trainer profiles, notifications, unique feature (Function 1) UI, and attendance QR code; integrated REST APIs and loading/empty/error states. |
+| `24B031626` | `tomattoma` | Test cases, bug fixes, mascot implementation, exercise sections. |
+| `24B031622` | `azamat973` | Led the AI Fitness Coach and Week 14 final integration: connected AI features to live trainer and booking data, verified chat history and attendance reports, integrated project files and GitHub CI, and reviewed AI-assisted code while documenting remaining tests. |
+| `24B031722` | `FanBroFBT` | Backend developer (co-built initial backend, views, and API with Azamat): created trainer accounts, dashboard, and certificate uploads, then completed trainer profiles with Claude (weekly availability, vacation/sick leave requests, and admin trainer management). |
+| `24B030312` | `esrarustemoglu` | Tested usability of the booking flow; implemented frontend authorization and registration; added exact booking ID display/handling after booking; added multi-language support; added individual or group training selection; implemented waiting list functionality. |
 
-- Upstream repository: https://github.com/FanBroFBT/fit-slot-gym
-- Upstream commit checked: `d1316aff586565328608c65b81639765218f4dcb` (2026-12-01)
-- This ZIP is **not** a git clone and intentionally contains no `.git` directory, `.env` secrets, database, node_modules or `.venv`.
-- This is an integrated source release with additional fixes; some new modules are organized differently than on `main`.
-- Python/TypeScript parsing was checked. Full Django integration test and Angular production build **must be run on your machine** because package downloads were unavailable in the creation environment.
+## What the System Does
 
-## Features
+Gym Booking System (`fit-slot-gym`) is a comprehensive gym and training management platform covering user authentication and registration, trainer and exercise browsing, individual and group training bookings, exact booking ID tracking upon confirmation, booking cancellation/rescheduling flows, waiting list enrollment for full sessions, personalized workout plans, an AI fitness assistant, notifications, attendance QR codes, multi-language support, search functionality, and trainer/leave/system management through an admin panel.
 
-**Member:** authentication, profile, booking / cancellation / rescheduling, group and individual sessions, wallet & memberships, subscriptions, trainers, reviews, notifications, AI Coach, exercise library, goal-based fitness plans, weekly report, waitlist, signed QR booking passes.
+## How to Run It
 
-**Trainer:** trainer account, profile, certificate uploads, booking list, QR attendance verification, one-off days off, recurring weekly availability (30h minimum), vacation/sick-leave requests.
+### Prerequisites
+* Node.js (LTS), npm, and Angular CLI
+* Python 3, `pip`, and `venv`
 
-**Admin:** bookings, members, trainer account creation, approve/decline vacation or sick leave. An approval is blocked while future paid/confirmed appointments overlap the requested leave; reschedule/cancel those appointments first.
-
-## Start on Windows — normal commands (no .ps1 required)
-
-Open the folder in VS Code. In **Terminal 1**:
-
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py check
-.\.venv\Scripts\python.exe manage.py runserver
-```
-
-In **Terminal 2** (from the project root):
-
-```powershell
+### Run Frontend
+```bash
 cd frontend
-npm ci
+npm install
 npm start
 ```
 
-Open http://localhost:4200 (backend: http://localhost:8000/api/).
-
-**New database demo only:** from `backend` run `.\.venv\Scripts\python.exe manage.py seed` before starting the server. **Do not seed an existing database containing data you want to keep.** Demo: `member@gym.kz` / `member123`, `admin@gym.kz` / `admin123`, `trainer@gym.kz` / `trainer123`. Change demo passwords when using beyond a local demo.
-
-AI is optional. Add your provider API key only to `backend/.env`, never GitHub.
-
-## Full validation before GitHub upload
-
-```powershell
+### Run Backend
+```bash
 cd backend
-.\.venv\Scripts\python.exe manage.py check
-.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
-.\.venv\Scripts\python.exe manage.py test bookings --noinput
-cd ..\frontend
-npm run build
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
 ```
+## Status of the 4 Demo Components
 
-These commands should pass **before merging into `main`**. If the checks fail, review the error rather than overriding it.
-
-## Routes added
-
-- Member: `/exercises`, `/fitness-plan`, `/waitlist`, `/my-bookings`
-- Trainer: `/trainer` (weekly schedule and leave plus full workspace), `/trainer-workspace`
-- Admin: `/admin`, `/admin/team`
-
-Week 14 APIs and new Trainer Management API routes are defined in `backend/bookings/urls.py`. New portal views are in `backend/bookings/latest_views.py`. Keep **all** migration files through `0009_trainer_availability_leave.py` unchanged after applying them to a database.
-
-## GitHub integration
-
-This package has no `.git`. **Do not run `git init` in this extracted folder and push over an existing repo history.** Clone the original repository and copy the updated source files into a feature branch. The steps are in [PUSH_GUIDE_KK.md](PUSH_GUIDE_KK.md).
-
-## Limitations
-
-- This is a university MVP, not a bank payment integration. Wallet demo top-ups must not be represented as real charges.
-- Weekly workout plans are rule-based; Groq is optional for report text.
-- QR camera scanning uses the browser's BarcodeDetector and may need manual token entry on unsupported browsers.
-- Waiting-list notifications do **not** hold a place or charge a user automatically.
-- SQLite booking concurrency needs production-level load testing if moving beyond a demo.
-- For production use, configure a real Django SECRET_KEY, `DEBUG=0`, secure cookies and database, server-side file scanning, persistent cloud storage and HTTPS.
+| Demo Component | Status | Notes |
+| :--- | :--- | :--- |
+| **5+ functions** | Completed | Full booking workflow, individual/group training selection, post-booking ID handling, auth/registration, waiting list, profiles, notifications, QR attendance, and exercise sections are implemented. |
+| **Multi-language** | Completed | Language switching and localization are implemented and verified (`i18n.service.ts`). |
+| **Search** | Completed | Search functionality is implemented and ready for demo. |
+| **Admin panel** | Completed | Admin panel is implemented and ready for demo. |
