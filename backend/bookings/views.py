@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -24,7 +24,10 @@ from .serializers import BookingSerializer, MemberSerializer, NotificationSerial
 def auth_payload(user):
     token, _ = Token.objects.get_or_create(user=user)
     profile = user.profile
-    name = profile.member.full_name if profile.member else "Administrator"
+    if profile.role == "trainer":
+        name = profile.trainer.full_name if profile.trainer else user.get_full_name() or user.username
+    else:
+        name = profile.member.full_name if profile.member else "Administrator"
     return {"token": token.key, "role": profile.role, "name": name,
             "member_id": profile.member_id}
 
@@ -55,7 +58,6 @@ class RegisterView(APIView):
         phone = str(request.data.get("phone", "")).strip()
         if not (email and name and phone) or "@" not in email:
             return error("invalid_data", "Name, phone and a valid email are required.", 422)
-        # Validate at the API boundary as well as in the sign-up form.
         parts = name.split()
         def valid_name_part(part):
             return (bool(part) and all(unicodedata.category(ch).startswith(('L', 'M'))
@@ -373,7 +375,8 @@ class ProfileView(APIView):
 
 
 class ChangePasswordView(APIView):
-    permission_classes = [IsMemberRole]
+    # Any authenticated account may update its own password; strong validator still applies.
+    permission_classes = [IsAuthenticated]
     def post(self, request):
         old = request.data.get('old_password', '')
         new = request.data.get('new_password', '')

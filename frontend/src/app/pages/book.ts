@@ -117,6 +117,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
                     @if (trainingType() === 'group') { <small>{{s.available ? s.remaining_spots + ' ' + i18n.t('Remaining spots') : fullText()}}</small> }
                     @else { <small>{{s.available ? availableText() : fullText()}}</small> }
                   </button>
+                  @if(!s.available){<button class="btn btn-sm w14-wait-btn" type="button" (click)="joinWaitingList(s.time)" title="Notify me if a spot opens">+ Waitlist {{s.time}}</button>}
                 }
               </div>
             </div>
@@ -146,6 +147,10 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
               <a class="btn mt-s" routerLink="/wallet">View membership options ↗</a>
             } @else {
               <b>{{ e.message }}</b>
+              @if (e.error === 'membership_inactive') {
+                <p>Please contact support or check your membership options before booking.</p>
+                <a class="btn mt-s" routerLink="/wallet">View membership options ↗</a>
+              }
             }
             @if (e.alternatives?.length) {
               <div class="row mt-s">Free times:
@@ -393,6 +398,11 @@ export class BookComponent implements OnInit, OnDestroy {
     this.date.set(d); const offset = this.days.findIndex(day => day.value === d); if (offset >= 0) this.weekOffset.set(offset >= 7 ? 1 : 0); this.wantedTime = t; this.time.set(null); this.error.set(null); this.loadSlots();
   }
 
+  joinWaitingList(slotTime:string){const t=this.trainer();if(!t)return;
+    this.api.joinWaitlist(t.trainer_id,`${this.date()} ${slotTime}`,this.trainingType()).subscribe({
+      next:()=>this.toast.show('Added to waiting list. We will notify you when a spot opens.','success'),
+      error:e=>this.toast.show(e.error?.message||e.error?.error||'Cannot join waitlist.','error')});}
+
   confirm() {
     const t = this.trainer(), time = this.time();
     if (!t || !time) return;
@@ -405,7 +415,18 @@ export class BookComponent implements OnInit, OnDestroy {
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
         this.error.set((e.error as ApiError)?.message ? e.error as ApiError : { error: 'network', message: 'Server is not reachable.' });
-        // Keep the selected slot and checkout visible so the user can read the error.
+        if (e.error?.error === 'membership_inactive' && !e.error?.membership_status) {
+          const bookingError = this.error();
+          this.api.myProfile().subscribe({
+            next: member => {
+              if (this.error() === bookingError && bookingError) {
+                this.error.set({ ...bookingError, membership_status: member.membership_status });
+              }
+            },
+            error: () => { /* Keep the original membership error visible. */ }
+          });
+        }
+        // Keep checkout visible so the error can be read.
       }
     });
   }

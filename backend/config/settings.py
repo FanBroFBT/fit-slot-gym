@@ -2,7 +2,17 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")   # never commit a real key
+def _read_local_secret(name):
+    """Local-only .env setting; process environment takes precedence."""
+    path = BASE_DIR / '.env'
+    if not path.is_file():
+        return ''
+    for row in path.read_text(encoding='utf-8-sig').splitlines():
+        if row.strip().startswith(name + '='):
+            return row.split('=', 1)[1].strip().strip('\"').strip("'")
+    return ''
+
+SECRET_KEY = os.environ.get('SECRET_KEY') or _read_local_secret('SECRET_KEY') or 'dev-only-change-me'  # development fallback only
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
@@ -40,3 +50,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_RATES": {"login": "5/min"},
 }
+
+# Locally uploaded trainer certificate files (dev only).
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"

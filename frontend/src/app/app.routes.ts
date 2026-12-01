@@ -16,5 +16,10 @@ export const routes: Routes = [
   // Жаңадан қосылған News беті (жүйеге кірген мүшелер немесе кез келген авторизацияланған қолданушы үшін)
   { path: 'news', canActivate: [authGuard], loadComponent: () => import('./pages/news').then(m => m.NewsComponent) },
 
+  // Week 14 new routes; old application routes stay intact.
+  { path: 'exercises', canActivate: [roleGuard('member')], loadComponent: () => import('./pages/exercises').then(m => m.ExercisesComponent) },
+  { path: 'fitness-plan', canActivate: [roleGuard('member')], loadComponent: () => import('./pages/fitness-plan').then(m => m.FitnessPlanComponent) },
+  { path: 'waitlist', canActivate: [roleGuard('member')], loadComponent: () => import('./pages/waitlist').then(m => m.WaitlistComponent) },
+  { path: 'trainer-workspace', canActivate: [roleGuard('trainer')], loadComponent: () => import('./pages/trainer-workspace').then(m => m.TrainerWorkspaceComponent) },
   { path: '**', canActivate: [authGuard], loadComponent: () => import('./pages/not-found').then(m => m.NotFoundComponent) },
 ];

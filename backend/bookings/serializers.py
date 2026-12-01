@@ -7,7 +7,7 @@ from .services import can_cancel, can_review
 class CertificateSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrainerCertificate
-        fields = ['id', 'title', 'issuer', 'year', 'credential_id']
+        fields = ['id', 'title', 'issuer', 'year', 'credential_id', 'file']
 
 
 class TrainerSerializer(serializers.ModelSerializer):

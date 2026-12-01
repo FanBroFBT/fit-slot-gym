@@ -74,6 +74,7 @@ class TrainerCertificate(models.Model):
     issuer = models.CharField(max_length=150)
     year = models.PositiveSmallIntegerField()
     credential_id = models.CharField(max_length=100, blank=True)
+    file = models.FileField(blank=True, null=True, upload_to='certificates/')
     class Meta:
         ordering = ['-year', 'title']
 
@@ -117,10 +118,11 @@ class Payment(models.Model):
 
 
 class Profile(models.Model):
-    ROLES = [('member', 'member'), ('admin', 'admin')]
+    ROLES = [('member', 'member'), ('trainer', 'trainer'), ('admin', 'admin')]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=10, choices=ROLES, default='member')
     member = models.OneToOneField(Member, null=True, blank=True, on_delete=models.PROTECT)
+    trainer = models.OneToOneField(Trainer, null=True, blank=True, on_delete=models.PROTECT, related_name='profile')
 
 
 class WalletTransaction(models.Model):
@@ -159,3 +161,48 @@ class Notification(models.Model):
     class Meta:
         ordering = ['-created_at', '-id']
         constraints = [models.UniqueConstraint(fields=['member', 'booking', 'notif_type'], condition=Q(notif_type='reminder'), name='uq_booking_reminder')]
+
+# Week 14: trainer self-service, safe attendance, waitlist, and exercise catalog.
+class TrainerTimeOff(models.Model):
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='days_off')
+    day = models.DateField()
+    reason = models.CharField(max_length=120, blank=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['trainer', 'day'], name='uq_trainer_day_off')]
+
+
+class WaitlistEntry(models.Model):
+    STATUSES = [('waiting', 'Waiting'), ('notified', 'Notified'), ('cancelled', 'Cancelled')]
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='waitlist_entries')
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='waitlist_entries')
+    session_start = models.DateTimeField()
+    training_type = models.CharField(max_length=10, choices=Booking.TRAINING_TYPES)
+    status = models.CharField(max_length=12, choices=STATUSES, default='waiting')
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['member', 'trainer', 'session_start', 'training_type'], name='uq_waitlist_member_slot')]
+
+
+class Attendance(models.Model):
+    booking = models.OneToOneField(Booking, on_delete=models.CASCADE, related_name='attendance')
+    checked_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    checked_at = models.DateTimeField(default=timezone.now)
+
+
+class Exercise(models.Model):
+    slug = models.SlugField(primary_key=True)
+    name = models.CharField(max_length=100)
+    muscle_group = models.CharField(max_length=40)
+    difficulty = models.CharField(max_length=15)
+    equipment = models.CharField(max_length=80, blank=True)
+    instructions = models.TextField()
+    duration_min = models.PositiveSmallIntegerField(default=10)
+
+
+class FitnessPlan(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='fitness_plans')
+    goal = models.CharField(max_length=15)
+    days_per_week = models.PositiveSmallIntegerField(default=3)
+    plan = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -1,9 +1,9 @@
-export type Role = 'member' | 'admin';
+export type Role = 'member' | 'admin' | 'trainer';
 export type TrainingType = 'individual' | 'group';
 export type BookingStatus = 'Confirmed' | 'Cancelled' | 'Completed';
 export type MembershipStatus = 'Active' | 'Frozen' | 'Expired';
 export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; }
-export interface Certificate { id: number; title: string; issuer: string; year: number; credential_id: string; }
+export interface Certificate { id: number; title: string; issuer: string; year: number; credential_id: string; file?: string | null; }
 export interface Trainer {
   trainer_id: string; full_name: string; specialization: string; working_hours: string;
   photo?: string; phone?: string; bio: string; experience_years: number;

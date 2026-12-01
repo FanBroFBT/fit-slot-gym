@@ -54,21 +54,16 @@ type Tab = 'upcoming' | 'past' | 'cancelled';
             <button class="btn btn-primary" [disabled]="!newDate || !newTime" (click)="reschedule(b)">{{i18n.t('Reschedule')}}</button>
           </div>
         }
-        <!-- Егер бронь расталған (Confirmed) болса, сол сеансқа арналған жеке QR-код шығады -->
         @if (b.status === 'Confirmed') {
-          <div style="background: var(--surface-2); padding: 12px; border-radius: 8px; display: flex; align-items: center; gap: 16px; border: 1px dashed var(--border);">
-            <div style="background: white; padding: 6px; border-radius: 6px;">
-              <img 
-                [src]="'https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=SessionPass-' + b.booking_id" 
-                alt="Session QR Pass" 
-                style="display: block; width: 90px; height: 90px;"
-              />
-            </div>
-            <div>
-              <p style="font-weight: 600; font-size: 0.95rem; margin-bottom: 4px;">Сеансқа кіру QR-коды</p>
-              <p style="font-size: 0.85rem; color: var(--muted); line-height: 1.4;">Залдың турникетінде осы жеке кодты сканерлеңіз. Код тек осы тренировкаға ғана жарамды.</p>
-            </div>
-          </div>
+          <section class="w14-qr card" style="background:var(--surface-2);padding:14px">
+            <div class="row between"><strong>▣ Gym check-in pass</strong>
+              <button type="button" class="btn btn-sm" (click)="showSignedPass(b.booking_id)">{{passFor()===b.booking_id?'Refresh QR':'Show secure QR'}}</button></div>
+            @if(passFor()===b.booking_id && qrImage()){<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px">
+              <img [src]="qrImage()" alt="Signed booking QR code" width="148" height="148" style="background:white;padding:6px;border-radius:10px" />
+              <div><p>Show this QR at the gym. Only your trainer can verify it.</p>
+                <button class="btn btn-sm" type="button" (click)="copyQrToken()">Copy token for demo</button></div></div>}
+            @if(passFor()===b.booking_id && qrError()){<p style="color:#fb9292">{{qrError()}}</p>}
+          </section>
         }
       </div>
     } @empty { <div class="card muted">{{ loaded() ? 'Nothing here yet.' : 'Loading…' }}</div> }
@@ -78,6 +73,7 @@ export class MyBookingsComponent implements OnInit {
   private api = inject(ApiService);
   i18n = inject(I18nService);
   stats = signal<MyStats | null>(null);
+  passFor=signal<string|null>(null);qrImage=signal<string|null>(null);qrToken=signal<string|null>(null);qrError=signal('');
   editing = signal<string | null>(null);
   today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   newDate = this.today;
@@ -91,6 +87,10 @@ export class MyBookingsComponent implements OnInit {
   loaded = signal(false);
   shown = computed(() => this.filter(this.tab()));
 
+  showSignedPass(id:string){this.passFor.set(id);this.qrError.set('');this.qrImage.set(null);this.qrToken.set(null);
+    this.api.bookingPass(id).subscribe({next:r=>{this.qrImage.set(r.image);this.qrToken.set(r.token??null);if(r.checked_in)this.qrError.set('Already checked in.');},
+      error:e=>this.qrError.set(e.error?.message||'Pass unavailable.')});}
+  copyQrToken(){const token=this.qrToken();if(token)void navigator.clipboard.writeText(token).then(()=>this.toast.show('QR token copied','success')).catch(()=>this.toast.show('Copy failed','error'));}
   ngOnInit() { this.load(); }
 
   load() {
