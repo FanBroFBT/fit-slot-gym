@@ -16,9 +16,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services, ai_coach
-from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer
-from .permissions import IsAdminRole, IsMemberRole, role_of
-from .serializers import BookingSerializer, MemberSerializer, NotificationSerializer, ReviewSerializer, TrainerSerializer, TransactionSerializer
+from .models import Booking, Member, Notification, Payment, Profile, Review, Trainer, TrainerAvailability, TrainerCertificate, TrainerLeave
+from .permissions import IsAdminRole, IsMemberRole, IsTrainerRole, role_of
+from .serializers import (AdminTimeOffSerializer, AvailabilitySerializer, BookingSerializer, CertificateSerializer,
+                           MemberSerializer, NotificationSerializer, ReviewSerializer, TimeOffSerializer,
+                           TrainerSerializer, TransactionSerializer)
+
+MIN_WEEKLY_AVAILABILITY_HOURS = 30
 
 
 def auth_payload(user):
@@ -29,7 +33,7 @@ def auth_payload(user):
     else:
         name = profile.member.full_name if profile.member else "Administrator"
     return {"token": token.key, "role": profile.role, "name": name,
-            "member_id": profile.member_id}
+            "member_id": profile.member_id, "trainer_id": profile.trainer_id}
 
 
 def error(code, message, http_status, **extra):
@@ -199,6 +203,67 @@ class AdminMemberStatusView(APIView):
         member.membership_status = new_status
         member.save(update_fields=["membership_status"])
         return Response(MemberSerializer(member).data)
+
+
+class AdminTrainerCreateView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def post(self, request):
+        data = request.data
+        email = str(data.get("email", "")).strip().lower()
+        password = str(data.get("password", ""))
+        full_name = str(data.get("full_name", "")).strip()
+        specialization = str(data.get("specialization", "")).strip()
+        phone = str(data.get("phone", "")).strip()
+        working_hours = str(data.get("working_hours", "07:00-22:00")).strip()
+        bio = str(data.get("bio", "")).strip()
+        photo = str(data.get("photo", "")).strip()
+        try:
+            experience_years = max(0, int(data.get("experience_years", 0) or 0))
+        except (TypeError, ValueError):
+            return error("invalid_data", "Experience years must be a number.", 422)
+
+        if not (email and "@" in email and full_name and specialization):
+            return error("invalid_data", "Full name, specialization and a valid email are required.", 422)
+        if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", working_hours):
+            return error("invalid_data", "Working hours must look like 09:00-18:00.", 422)
+        if User.objects.filter(username=email).exists():
+            return error("email_taken", "This email is already registered.", 409)
+        try:
+            validate_password(password, user=User(username=email, email=email, first_name=full_name))
+        except DjangoValidationError as exc:
+            return error("weak_password", exc.messages[0], 422)
+
+        trainer = Trainer.objects.create(
+            full_name=full_name, specialization=specialization, phone=phone, working_hours=working_hours,
+            bio=bio, photo=photo or None, experience_years=experience_years)
+        user = User.objects.create_user(username=email, email=email, password=password)
+        Profile.objects.create(user=user, role="trainer", trainer=trainer)
+        return Response(TrainerSerializer(trainer).data, status=201)
+
+
+class AdminTimeOffListView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        qs = TrainerLeave.objects.select_related("trainer")
+        status_filter = request.query_params.get("status")
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        return Response(AdminTimeOffSerializer(qs, many=True).data)
+
+
+class AdminTimeOffDecisionView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def patch(self, request, time_off_id):
+        request_obj = get_object_or_404(TrainerLeave, pk=time_off_id)
+        new_status = request.data.get("status")
+        if new_status not in ("approved", "declined", "pending"):
+            return error("invalid_data", "Status must be approved, declined or pending.", 422)
+        request_obj.status = new_status
+        request_obj.save(update_fields=["status"])
+        return Response(AdminTimeOffSerializer(request_obj).data)
 
 
 def busiest(year, month):
@@ -392,3 +457,151 @@ class ChangePasswordView(APIView):
         request.user.set_password(new)
         request.user.save(update_fields=['password'])
         return Response({'message': 'Password updated successfully.'})
+
+
+class MyTrainerProfileView(APIView):
+    permission_classes = [IsTrainerRole]
+
+    def get(self, request):
+        trainer = Trainer.objects.prefetch_related('certificates', 'reviews').annotate(
+            avg_rating=Avg('reviews__rating'), reviews_count=Count('reviews')).get(pk=request.user.profile.trainer_id)
+        return Response(TrainerSerializer(trainer).data)
+
+    def patch(self, request):
+        trainer = request.user.profile.trainer
+        updates = {}
+        if 'working_hours' in request.data:
+            value = str(request.data['working_hours']).strip()
+            if not re.fullmatch(r'\d{2}:\d{2}-\d{2}:\d{2}', value):
+                return error('invalid_data', 'Working hours must look like 09:00-18:00.', 422)
+            updates['working_hours'] = value
+        for key, max_len in (('phone', 20), ('photo', 200)):
+            if key in request.data:
+                value = str(request.data[key]).strip()
+                if max_len and len(value) > max_len:
+                    return error('invalid_data', f'Invalid {key}.', 422)
+                updates[key] = value
+        if 'bio' in request.data:
+            updates['bio'] = str(request.data['bio']).strip()
+        if 'experience_years' in request.data:
+            try:
+                updates['experience_years'] = max(0, int(request.data['experience_years']))
+            except (TypeError, ValueError):
+                return error('invalid_data', 'Experience years must be a number.', 422)
+        for key, value in updates.items():
+            setattr(trainer, key, value)
+        if updates:
+            trainer.save(update_fields=list(updates))
+        return Response(TrainerSerializer(trainer).data)
+
+
+class MyTrainerBookingsView(APIView):
+    permission_classes = [IsTrainerRole]
+
+    def get(self, request):
+        qs = (Booking.objects.filter(trainer_id=request.user.profile.trainer_id)
+              .select_related('trainer', 'member', 'payment').order_by('-session_start'))
+        return Response(BookingSerializer(qs, many=True).data)
+
+
+class TrainerCertificateListCreateView(APIView):
+    permission_classes = [IsTrainerRole]
+
+    def post(self, request):
+        trainer = request.user.profile.trainer
+        title = str(request.data.get('title', '')).strip()
+        issuer = str(request.data.get('issuer', '')).strip()
+        try:
+            year = int(request.data.get('year'))
+        except (TypeError, ValueError):
+            return error('invalid_data', 'Year must be a number.', 422)
+        credential_id = str(request.data.get('credential_id', '')).strip()
+        if not title or not issuer:
+            return error('invalid_data', 'Title and issuer are required.', 422)
+        TrainerCertificate.objects.create(trainer=trainer, title=title, issuer=issuer, year=year,
+                                           credential_id=credential_id, file=request.FILES.get('file'))
+        return Response(CertificateSerializer(trainer.certificates.all(), many=True).data, status=201)
+
+
+class TrainerCertificateDeleteView(APIView):
+    permission_classes = [IsTrainerRole]
+
+    def delete(self, request, cert_id):
+        cert = get_object_or_404(TrainerCertificate, pk=cert_id, trainer_id=request.user.profile.trainer_id)
+        cert.delete()
+        return Response(status=204)
+
+
+class TrainerAvailabilityView(APIView):
+    """Lets a trainer declare the recurring weekly hours they're free to train.
+    The whole week is replaced on every save, and must add up to at least
+    MIN_WEEKLY_AVAILABILITY_HOURS hours or the save is rejected."""
+    permission_classes = [IsTrainerRole]
+
+    def get(self, request):
+        qs = TrainerAvailability.objects.filter(trainer_id=request.user.profile.trainer_id)
+        total = round(sum(a.hours() for a in qs), 2)
+        return Response({'slots': AvailabilitySerializer(qs, many=True).data,
+                         'total_hours': total, 'min_required_hours': MIN_WEEKLY_AVAILABILITY_HOURS})
+
+    def put(self, request):
+        raw_slots = request.data.get('slots')
+        if not isinstance(raw_slots, list) or not raw_slots:
+            return error('invalid_data', 'Provide a non-empty list of slots.', 422)
+
+        parsed, total = [], 0.0
+        for i, slot in enumerate(raw_slots):
+            try:
+                weekday = int(slot.get('weekday'))
+                start = datetime.strptime(str(slot.get('start_time')), '%H:%M').time()
+                end = datetime.strptime(str(slot.get('end_time')), '%H:%M').time()
+            except (AttributeError, TypeError, ValueError):
+                return error('invalid_data', f'Slot {i + 1}: use weekday 0-6 and HH:MM times.', 422)
+            if not (0 <= weekday <= 6):
+                return error('invalid_data', f'Slot {i + 1}: weekday must be between 0 (Mon) and 6 (Sun).', 422)
+            if end <= start:
+                return error('invalid_data', f'Slot {i + 1}: end time must be after start time.', 422)
+            hours = (datetime.combine(date.today(), end) - datetime.combine(date.today(), start)).total_seconds() / 3600
+            total += hours
+            parsed.append((weekday, start, end))
+
+        if total < MIN_WEEKLY_AVAILABILITY_HOURS:
+            return error('insufficient_hours',
+                         f'Your weekly schedule totals {round(total, 2)}h — at least {MIN_WEEKLY_AVAILABILITY_HOURS}h are required.',
+                         422, total_hours=round(total, 2), min_required_hours=MIN_WEEKLY_AVAILABILITY_HOURS)
+
+        trainer_id = request.user.profile.trainer_id
+        from django.db import transaction
+        with transaction.atomic():
+            TrainerAvailability.objects.filter(trainer_id=trainer_id).delete()
+            TrainerAvailability.objects.bulk_create([
+                TrainerAvailability(trainer_id=trainer_id, weekday=w, start_time=s, end_time=e)
+                for w, s, e in parsed])
+        qs = TrainerAvailability.objects.filter(trainer_id=trainer_id)
+        return Response({'slots': AvailabilitySerializer(qs, many=True).data,
+                         'total_hours': round(total, 2), 'min_required_hours': MIN_WEEKLY_AVAILABILITY_HOURS})
+
+
+class TrainerTimeOffView(APIView):
+    """A trainer's own vacation / sick-leave requests, sent to the administrator."""
+    permission_classes = [IsTrainerRole]
+
+    def get(self, request):
+        qs = TrainerLeave.objects.filter(trainer_id=request.user.profile.trainer_id)
+        return Response(TimeOffSerializer(qs, many=True).data)
+
+    def post(self, request):
+        kind = request.data.get('kind')
+        if kind not in ('vacation', 'sick'):
+            return error('invalid_data', 'Kind must be "vacation" or "sick".', 422)
+        try:
+            date_from = datetime.strptime(str(request.data.get('date_from', '')), '%Y-%m-%d').date()
+            date_to = datetime.strptime(str(request.data.get('date_to', '')), '%Y-%m-%d').date()
+        except ValueError:
+            return error('invalid_data', 'Use date_from/date_to=YYYY-MM-DD.', 422)
+        if date_to < date_from:
+            return error('invalid_data', 'date_to must not be before date_from.', 422)
+        note = str(request.data.get('note', '')).strip()[:300]
+        time_off = TrainerLeave.objects.create(trainer_id=request.user.profile.trainer_id, kind=kind,
+                                                 date_from=date_from, date_to=date_to, note=note)
+        return Response(TimeOffSerializer(time_off).data, status=201)

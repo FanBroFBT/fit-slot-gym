@@ -1,8 +1,10 @@
-export type Role = 'member' | 'admin' | 'trainer';
+export type Role = 'member' | 'trainer' | 'admin';
 export type TrainingType = 'individual' | 'group';
 export type BookingStatus = 'Confirmed' | 'Cancelled' | 'Completed';
 export type MembershipStatus = 'Active' | 'Frozen' | 'Expired';
-export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; }
+export type TimeOffKind = 'vacation' | 'sick';
+export type TimeOffStatus = 'pending' | 'approved' | 'declined';
+export interface AuthInfo { token: string; role: Role; name: string; member_id: string | null; trainer_id?: string | null; }
 export interface Certificate { id: number; title: string; issuer: string; year: number; credential_id: string; file?: string | null; }
 export interface Trainer {
   trainer_id: string; full_name: string; specialization: string; working_hours: string;
@@ -51,6 +53,17 @@ export interface Plan { key: string; name: string; days: number; price_kzt: numb
 export interface Wallet {
   balance_kzt: number; subscription_until: string | null; has_subscription: boolean;
   plans: Plan[]; session_price_kzt: number; transactions: WalletTransaction[];
+}
+export interface AvailabilitySlot { id?: number; weekday: number; start_time: string; end_time: string; hours?: number; }
+export interface AvailabilityResponse { slots: AvailabilitySlot[]; total_hours: number; min_required_hours: number; }
+export interface TimeOffRequest {
+  id: number; kind: TimeOffKind; date_from: string; date_to: string; note: string;
+  status: TimeOffStatus; created_at: string;
+}
+export interface AdminTimeOffRequest extends TimeOffRequest { trainer_id: string; trainer_name: string; }
+export interface CreateTrainerBody {
+  email: string; password: string; full_name: string; specialization: string; phone: string;
+  working_hours: string; bio: string; experience_years: number; photo?: string;
 }
 export interface MyStats {
   total_sessions: number; total_hours: number; upcoming: number; spent_kzt: number;

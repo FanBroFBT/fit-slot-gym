@@ -51,6 +51,7 @@ import { ThemeService } from '../core/theme.service';
       </form>
       <div class="login-demo"><p class="muted">Demo accounts:</p>
         <div class="row"><button class="btn btn-sm" type="button" (click)="demo('member@gym.kz', 'member123')">Member</button>
+        <button class="btn btn-sm" type="button" (click)="demo('trainer@gym.kz', 'trainer123')">Trainer</button>
         <button class="btn btn-sm" type="button" (click)="demo('admin@gym.kz', 'admin123')">Admin</button></div>
       </div>
     </div>
