@@ -3,7 +3,7 @@ import type { Certificate } from './models';
 import type { AvailabilitySlot, AvailabilitySummary, LeaveRequest, NewTrainer } from './models';
 import type { Exercise, FitnessPlan, FitnessGoal, WeeklyReport, WaitlistEntry, TrainerSession, TimeOff, BookingPass, CheckinResult } from './week14.models';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   AIReply, AuthInfo, Booking, CreateBookingBody, Member, MembershipStatus,
@@ -24,7 +24,7 @@ export class ApiService {
   }
   adminDeleteNews(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/admin/news/${id}/`); }
   private http = inject(HttpClient);
-  private base = '/api';
+  private base = isDevMode() ? '/api' : 'https://rollanbuzhigitov.pythonanywhere.com/api';
   login(email: string, password: string): Observable<AuthInfo> { return this.http.post<AuthInfo>(`${this.base}/login/`, { email, password }); }
   register(body: { full_name: string; phone: string; email: string; password: string }): Observable<AuthInfo> { return this.http.post<AuthInfo>(`${this.base}/register/`, body); }
   trainers(): Observable<Trainer[]> { return this.http.get<Trainer[]>(`${this.base}/trainers/`); }
