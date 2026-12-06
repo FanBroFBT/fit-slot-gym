@@ -1,3 +1,4 @@
+import { I18nService } from '../core/i18n.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { CoachPanelService } from '../core/coach-panel.service';
@@ -6,11 +7,11 @@ import { Exercise } from '../core/week14.models';
 @Component({
   selector: 'app-exercises',
   template: `
-    <section class="w14-head fs-enter"><span class="w14-kicker">FITSLOT · LEARN</span><h1>Exercise Library<span class="accent">.</span></h1>
+    <section class="w14-head fs-enter"><span class="w14-kicker">FITSLOT · LEARN</span><h1>{{i18n.t('Exercise Library')}}<span class="accent">.</span></h1>
       <p>Learn safe, simple movements. Filter exercises by muscle group and difficulty.</p></section>
     @if (showPersonalize()) {
       <section class="card mt w14-personal" aria-label="Personalize your training">
-        <h2>Personalize your training</h2>
+        <h2>{{i18n.t('Personalize your training')}}</h2>
         <p>Enter your preferences for exercise suggestions. Measurements are optional; goal and experience are required.</p>
         <form (submit)="$event.preventDefault(); applyPreferences()">
           <div class="w14-fields">
@@ -46,7 +47,7 @@ import { Exercise } from '../core/week14.models';
       <label>Difficulty<select [value]="level()" (change)="level.set($any($event.target).value)">
         <option value="">All levels</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option>
       </select></label>
-      <span class="w14-count">{{filtered().length}} exercises</span>
+      <span class="w14-count">{{filtered().length}} {{i18n.t('exercises')}}</span>
     </div>
     @if (loading()) { <div class="grid grid-3 mt">@for (x of [1,2,3,4,5,6]; track x) {<div class="card"><div class="skeleton" style="height:160px"></div><div class="skeleton mt" style="height:24px"></div></div>}</div> }
     @else if (error()) { <div class="card mt">Could not load exercises. <button class="btn" (click)="load()">Retry</button></div> }
@@ -56,7 +57,7 @@ import { Exercise } from '../core/week14.models';
           <button type="button" class="card w14-exercise" (click)="selected.set(selected()?.slug===e.slug ? null : e)">
             <div class="w14-exercise-top"><span class="w14-exercise-icon">{{icon(e.muscle_group)}}</span><span class="w14-pill">{{e.difficulty}}</span></div>
             <small>{{e.muscle_group.toUpperCase()}}</small><h3>{{e.name}}</h3>
-            <p>{{e.equipment}} · {{e.duration_min}} minutes</p>
+            <p>{{e.equipment}} · {{e.duration_min}} {{i18n.t('minutes')}}</p>
             @if (preferences() && recommended(e)) { <span class="w14-pill w14-match">Suggested for you</span> }
             <p class="w14-guidance">{{guidance(e)}}</p>
             <span class="w14-link">{{selected()?.slug===e.slug?'Close guide':'View instructions'}} ↗</span>
@@ -80,6 +81,7 @@ import { Exercise } from '../core/week14.models';
   `
 })
 export class ExercisesComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private api=inject(ApiService);
   readonly exercises=signal<Exercise[]>([]); readonly selected=signal<Exercise|null>(null);
   readonly loading=signal(true); readonly error=signal(false);

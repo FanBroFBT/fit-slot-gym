@@ -16,6 +16,8 @@ export const routes: Routes = [
   { path: 'trainer', canActivate: [roleGuard('trainer')], loadComponent: () => import('./pages/trainer-dashboard').then(m => m.TrainerDashboardComponent) },
   
   // Жаңадан қосылған News беті (жүйеге кірген мүшелер немесе кез келген авторизацияланған қолданушы үшін)
+  { path: 'search', canActivate: [authGuard], loadComponent: () => import('./pages/global-search').then(m => m.GlobalSearchComponent) },
+  { path: 'admin/news', canActivate: [roleGuard('admin')], loadComponent: () => import('./pages/admin-news').then(m => m.AdminNewsComponent) },
   { path: 'news', canActivate: [authGuard], loadComponent: () => import('./pages/news').then(m => m.NewsComponent) },
 
   // Week 14 new routes; old application routes stay intact.

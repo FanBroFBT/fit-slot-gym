@@ -2,13 +2,14 @@
   <a class="brand" [routerLink]="auth.user() ? auth.home() : '/login'"><span class="brand-mark" aria-hidden="true">F</span>Fit<span>Slot</span></a>
   @if (auth.user(); as u) {
     <nav class="links">
+      <a routerLink="/search" routerLinkActive="active">{{i18n.t('Search')}}</a>
       @if (u.role === 'member') {
         <a routerLink="/home" routerLinkActive="active">{{i18n.t('Dashboard')}}</a>
         <a routerLink="/book" routerLinkActive="active">{{i18n.t('Book')}}</a>
         <a routerLink="/trainers" routerLinkActive="active">{{i18n.t('Trainers')}}</a>
-        <a routerLink="/exercises" routerLinkActive="active">Exercises</a>
-        <a routerLink="/fitness-plan" routerLinkActive="active">AI Plan</a>
-        <a routerLink="/waitlist" routerLinkActive="active">Waitlist</a>
+        <a routerLink="/exercises" routerLinkActive="active">{{i18n.t('Exercises')}}</a>
+        <a routerLink="/fitness-plan" routerLinkActive="active">{{i18n.t('AI Plan')}}</a>
+        <a routerLink="/waitlist" routerLinkActive="active">{{i18n.t('Waitlist')}}</a>
         <a routerLink="/my-bookings" routerLinkActive="active">{{i18n.t('My bookings')}}</a>
         <a routerLink="/wallet" routerLinkActive="active">{{i18n.t('Wallet')}}</a>
         <a routerLink="/stats" routerLinkActive="active">{{i18n.t('Stats')}}</a>
@@ -16,11 +17,12 @@
         <a routerLink="/news" routerLinkActive="active">{{i18n.t('News')}}</a>
       } @else if (u.role === 'trainer') {
         <a routerLink="/trainer" routerLinkActive="active">{{i18n.t('My trainer profile')}}</a>
-        <a routerLink="/trainer-workspace" routerLinkActive="active">Trainer Workspace</a>
+        <a routerLink="/trainer-workspace" routerLinkActive="active">{{i18n.t('Trainer Workspace')}}</a>
         <a routerLink="/news" routerLinkActive="active">News</a>
       } @else {
         <a routerLink="/admin" routerLinkActive="active">{{i18n.t('Dashboard')}}</a>
-        <a routerLink="/admin/team" routerLinkActive="active">Trainers & Leave</a>
+        <a routerLink="/admin/team" routerLinkActive="active">{{i18n.t('Trainers & Leave')}}
+        <a routerLink="/admin/news" routerLinkActive="active">{{i18n.t('News CRUD')}}</a>
       }
     </nav>
     <div class="user">

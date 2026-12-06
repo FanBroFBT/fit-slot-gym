@@ -1,176 +1,64 @@
-import { Component, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../core/api.service';
+import { GymNews } from '../core/final-exam.models';
+import { I18nService } from '../core/i18n.service';
 
 @Component({
-  selector: 'app-news',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
-    <div class="container" style="padding: 30px 0; max-width: 1200px; margin: 0 auto;">
-      <div style="margin-bottom: 32px; text-align: center;">
-        <h2 style="font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; background: linear-gradient(135deg, var(--primary), var(--indigo)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">📰 Club News & Special Offers</h2>
-        <p style="color: var(--muted); font-size: 1.05rem;">Stay updated with our latest gym equipment, professional masterclasses, and seasonal discounts.</p>
-      </div>
-      
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 28px;">
-        @for (item of newsList(); track item.title) {
-          <div class="news-card">
-            <div class="image-container">
-              <img [src]="item.image" [alt]="item.title" loading="lazy">
-              <span class="category-badge">{{ item.category }}</span>
-            </div>
-            <div class="card-content">
-              <span class="news-date">📅 {{ item.date }}</span>
-              <h3 class="news-title">{{ item.title }}</h3>
-              <p class="news-desc">{{ item.description }}</p>
-            </div>
-          </div>
-        }
-      </div>
+  selector:'app-news',
+  imports:[FormsModule],
+  template:`
+  <section class="card fs-news-hero fs-enter">
+    <span class="fs-news-kicker">FITSLOT · STORIES</span>
+    <h1>{{i18n.t('Club News & Special Offers')}}<span class="accent">.</span></h1>
+    <p>{{i18n.t('News from our gym, saved in the database and managed by administrators.')}}</p>
+    <div class="fs-news-tools">
+      <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)"
+        [placeholder]="i18n.t('Search news by title or content')" aria-label="Search news" />
+      <button class="btn" type="button" (click)="load()">{{i18n.t('Refresh')}}</button>
     </div>
+  </section>
+  @if(loading()){<p class="card mt">{{i18n.t('Loading…')}}</p>}
+  @else if(error()){<p class="alert alert-error mt">{{error()}}</p>}
+  @else {
+    <p class="fs-news-count muted">{{filtered().length}} {{i18n.t('articles')}}</p>
+    <div class="fs-news-grid">
+      @for(article of filtered();track article.id){
+        <article class="card fs-news-card">
+          @if(article.image_url){<img [src]="article.image_url" [alt]="article.title" loading="lazy" />}
+          @else {<div class="fs-news-symbol">📰</div>}
+          <div class="fs-news-content"><time>{{article.created_at.slice(0,10)}}</time>
+            <h3>{{article.title}}</h3><p>{{article.content}}</p></div>
+        </article>
+      } @empty{<div class="card fs-news-empty">{{i18n.t('No news found')}}</div>}
+    </div>
+  }
   `,
-  styles: `
-    .news-card {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.3s ease, box-shadow 0.3s ease;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    }
-    .news-card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-      border-color: var(--primary);
-    }
-    .image-container {
-      position: relative;
-      width: 100%;
-      height: 200px;
-      overflow: hidden;
-    }
-    .image-container img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.5s ease;
-    }
-    .news-card:hover .image-container img {
-      transform: scale(1.08);
-    }
-    .category-badge {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      background: var(--surface-2);
-      backdrop-filter: blur(4px);
-      color: var(--primary);
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 5px 12px;
-      border-radius: 20px;
-      border: 1px solid var(--border);
-    }
-    .card-content {
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      flex-grow: 1;
-    }
-    .news-date {
-      font-size: 0.8rem;
-      color: var(--primary);
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-    .news-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: var(--text);
-      line-height: 1.4;
-    }
-    .news-desc {
-      font-size: 0.92rem;
-      color: var(--muted);
-      line-height: 1.6;
-      flex-grow: 1;
-    }
+  styles:`
+   .fs-news-hero{padding:32px;background:radial-gradient(circle at top right,var(--glow),transparent 60%),var(--surface)}
+   .fs-news-kicker{color:var(--primary);font-size:.74rem;letter-spacing:.17em;font-weight:800}
+   .fs-news-hero h1{font-size:clamp(1.7rem,3.5vw,3rem);margin:10px 0}.fs-news-hero p,.fs-news-count{color:var(--muted)}
+   .fs-news-tools{display:flex;gap:10px;margin-top:18px}.fs-news-tools input{flex:1;min-width:0}
+   .fs-news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:48px}
+   .fs-news-count{margin:18px 0}.fs-news-card{padding:0;overflow:hidden}.fs-news-card img,.fs-news-symbol{width:100%;height:170px;object-fit:cover;background:var(--surface-2)}
+   .fs-news-symbol{display:grid;place-items:center;font-size:3rem}.fs-news-content{padding:19px}.fs-news-content time{font-size:.72rem;color:var(--primary);font-weight:700}
+   .fs-news-content h3{font-size:1.12rem;margin:12px 0}.fs-news-content p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}.fs-news-empty{grid-column:1/-1;text-align:center}
+   @media(max-width:960px){.fs-news-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.fs-news-grid{grid-template-columns:1fr}.fs-news-tools{flex-wrap:wrap}.fs-news-tools button{width:100%}}
   `
 })
-export class NewsComponent {
-  newsList = signal([
-    {
-      title: "🔥 New Premium Equipment Arrived!",
-      description: "The latest line of world-class strength and cardio machines has been installed in our gym. Come and test them out today!",
-      date: "May 15, 2026",
-      category: "Equipment",
-      image: "https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2"
-    },
-    {
-      title: "🎉 Summer Season: 20% Off Memberships!",
-      description: "Get a 20% discount on all 3-month and 6-month memberships until the end of May. Bring a friend and train together!",
-      date: "May 10, 2026",
-      category: "Special Offer",
-      image: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48"
-    },
-    {
-      title: "🧘‍♀️ New Yoga & Pilates Classes",
-      description: "Registration for our new morning and evening group sessions is now open. Limited slots available per group.",
-      date: "May 5, 2026",
-      category: "Classes",
-      image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773"
-    },
-    {
-      title: "💪 Professional Trainer Workshop",
-      description: "Join our masterclass on proper nutrition and muscle recovery techniques this Saturday with our lead instructors.",
-      date: "April 28, 2026",
-      category: "Workshop",
-      image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b"
-    },
-    {
-      title: "🥤 Protein Bar Grand Opening",
-      description: "Our brand new healthy smoothie and protein bar is officially open in the lobby. Refresh yourself after a hard workout!",
-      date: "April 20, 2026",
-      category: "Facilities",
-      image: "https://images.unsplash.com/photo-1556910103-1c02745aae4d"
-    },
-    {
-      title: "🥊 Ultimate Boxing Championship Night",
-      description: "Watch our club members compete in an amateur showcase match this Friday night. Free entry for all active members!",
-      date: "April 15, 2026",
-      category: "Event",
-      image: "https://images.unsplash.com/photo-1549719386-74dfcbf7dbed"
-    },
-    {
-      title: "🍏 Free Nutritional Consultation Week",
-      description: "Book a 30-minute free body composition analysis and diet planning session with our certified sports nutritionists.",
-      date: "April 10, 2026",
-      category: "Health",
-      image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061"
-    },
-    {
-      title: "🏊‍♂️ Indoor Pool Renovation Update",
-      description: "Our swimming pool facilities have undergone a complete modern upgrade with state-of-the-art water purification systems.",
-      date: "April 2, 2026",
-      category: "Update",
-      image: "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7"
-    },
-    {
-      title: "🏆 Annual Powerlifting Tournament",
-      description: "Test your strength against the best! Register now for the upcoming bench press and squat competition next month.",
-      date: "March 25, 2026",
-      category: "Competition",
-      image: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd"
-    },
-    {
-      title: "🌙 Extended Working Hours",
-      description: "Due to popular demand, our main gym facility will now stay open until midnight every Friday and Saturday.",
-      date: "March 18, 2026",
-      category: "Schedule",
-      image: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48"
-    }
-  ]);
+export class NewsComponent implements OnInit {
+  readonly i18n=inject(I18nService);
+  private api=inject(ApiService);
+  readonly query=signal(''); readonly rows=signal<GymNews[]>([]);
+  readonly loading=signal(true); readonly error=signal('');
+  readonly filtered=computed(()=>{
+    const q=this.query().toLocaleLowerCase().trim();
+    return q ? this.rows().filter(x=>(x.title+' '+x.content).toLocaleLowerCase().includes(q)) : this.rows();
+  });
+  ngOnInit(){this.load();}
+  load(){this.loading.set(true);this.error.set('');this.api.news().subscribe({
+    next:data=>{this.rows.set(data);this.loading.set(false);},
+    error:e=>{this.error.set(e.error?.message||this.i18n.t('News could not be loaded.'));this.loading.set(false);}
+  });}
+  shortDate(value:string){return value.slice(0,10);}
 }

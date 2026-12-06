@@ -1,8 +1,14 @@
 from django.urls import path
 from . import views as v
 from . import week14 as w14
+from . import final_exam as final
 
 urlpatterns = [
+    # Final exam: safe search across three models and admin-only News CRUD.
+    path('search/', final.CatalogSearchView.as_view()),
+    path('news/', final.NewsListView.as_view()),
+    path('admin/news/', final.AdminNewsListCreateView.as_view()),
+    path('admin/news/<int:news_id>/', final.AdminNewsDetailView.as_view()),
     path('login/', v.LoginView.as_view()),
     path('register/', v.RegisterView.as_view()),
     path('profile/', v.ProfileView.as_view()),

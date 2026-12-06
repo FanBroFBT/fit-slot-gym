@@ -1,47 +1,80 @@
-* **Lecture time:** Tuesday 17:00
-* **Group number and name:** Fit-Slot-Gym
-* **Team number:** Team 1
-* **Project name:** Gym Booking System
+# FitSlot — Gym Booking System
 
-| Student ID | GitHub username | My contribution |
-| :--- | :--- | :--- |
-| `21B030856` | `aruzhankudaikul` | Built 5 frontend pages (Login/Entry, Trainers Catalog, Booking, My Bookings, Admin Panel), client/trainer profiles, notifications, unique feature (Function 1) UI, and attendance QR code; integrated REST APIs and loading/empty/error states. |
-| `24B031626` | `tomattoma` | Test cases, bug fixes, mascot implementation, exercise sections. |
-| `24B031622` | `azamat973` | Led the AI Fitness Coach and Week 14 final integration: connected AI features to live trainer and booking data, verified chat history and attendance reports, integrated project files and GitHub CI, and reviewed AI-assisted code while documenting remaining tests. |
-| `24B031722` | `FanBroFBT` | Backend developer (co-built initial backend, views, and API with Azamat): created trainer accounts, dashboard, and certificate uploads, then completed trainer profiles with Claude (weekly availability, vacation/sick leave requests, and admin trainer management). |
-| `24B030312` | `esrarustemoglu` | Tested usability of the booking flow; implemented frontend authorization and registration; added exact booking ID display/handling after booking; added multi-language support; added individual or group training selection; implemented waiting list functionality. |
+**Lecture time:** Tuesday 17:00–20:00  
+**Group:** 1 — Gym Booking System  
+**Team:** 1  
+**Project:** FitSlot — Gym Booking System  
+**GitHub:** https://github.com/FanBroFBT/fit-slot-gym
 
-## What the System Does
+| Student ID | GitHub username | Contribution |
+| --- | --- | --- |
+| `24B031622` | `azamat973` / `alipbekazamat412-ctrl` | Backend, security reviews, AI Fitness Coach, weekly performance reports, final integration and CI |
+| `24B031626` | `tomattoma` | Frontend, QA, exercise library, mascot and automated test cases |
+| `21B030856` | `aruzhankudaikul` | Frontend booking/trainer views, notifications and QR attendance UI |
+| `24B031722` | `FanBroFBT` | Trainer accounts, backend APIs, weekly availability, vacation/sick-leave and admin trainer management |
+| `24B030312` | `esrarustemoglu` | Frontend login/registration, multilingual UI, booking confirmation and waiting list |
 
-Gym Booking System (`fit-slot-gym`) is a comprehensive gym and training management platform covering user authentication and registration, trainer and exercise browsing, individual and group training bookings, exact booking ID tracking upon confirmation, booking cancellation/rescheduling flows, waiting list enrollment for full sessions, personalized workout plans, an AI fitness assistant, notifications, attendance QR codes, multi-language support, search functionality, and trainer/leave/system management through an admin panel.
+## What it does
 
-## How to Run It
+An Angular 20 + Django REST Framework + SQLite university MVP for **members, trainers and administrators**. Features: secure login, member profiles, individual/group booking, cancellations/rescheduling, demo wallet and subscriptions, searchable trainer catalogue, exercise library, AI Fitness Coach, rule-based personalized plans, weekly attendance report, waiting list, QR attendance, trainer workspace, notifications, admin staff management, and EN/KK/RU localization.
 
-### Prerequisites
-* Node.js (LTS), npm, and Angular CLI
-* Python 3, `pip`, and `venv`
+### Exam demo components (code implemented; verify live)
 
-### Run Frontend
-```bash
+| Requirement | Code | Demo |
+| --- | --- | --- |
+| 5+ working functions | Booking, Wallet, Profile, AI Coach, Waiting List, Trainer Workspace, QR, Admin | `/book`, `/my-bookings`, `/wallet`, `/fitness-plan` |
+| Languages EN/KK/RU | `frontend/src/app/core/i18n.service.ts` | Switch top navigation languages and inspect all demo pages |
+| Search 2–3 data types | `backend/bookings/final_exam.py`, `frontend/src/app/pages/global-search.ts` | `/search` → `yoga`, `boxing` |
+| Admin CRUD and roles | Admin-only News APIs and UI | `/admin/news` → Create → Read → Update → Delete; member must be denied |
+
+## Requirements
+
+Python 3.11+ (CI: 3.12), Node.js 22+, npm, Git, a modern browser. SQLite is included with Python. AI keys are optional and **must never be committed**.
+
+## Start locally on Windows (VS Code PowerShell)
+
+**Terminal 1 — backend** (from project root):
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py seed_final_news
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+**For a brand-new empty demo database only:** run `.\.venv\Scripts\python.exe manage.py seed` once before the server starts. It creates sample trainers/members/bookings and calls the News seed. **Do not delete or reset an existing database.**
+
+**Terminal 2 — frontend** (from project root):
+
+```powershell
 cd frontend
-npm install
+npm ci
 npm start
 ```
 
-### Run Backend
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
-```
-## Status of the 4 Demo Components
+Frontend: http://localhost:4200 · Backend API: http://127.0.0.1:8000/api/
 
-| Demo Component | Status | Notes |
-| :--- | :--- | :--- |
-| **5+ functions** | Completed | Full booking workflow, individual/group training selection, post-booking ID handling, auth/registration, waiting list, profiles, notifications, QR attendance, and exercise sections are implemented. |
-| **Multi-language** | Completed | Language switching and localization are implemented and verified (`i18n.service.ts`). |
-| **Search** | Completed | Search functionality is implemented and ready for demo. |
-| **Admin panel** | Completed | Admin panel is implemented and ready for demo. |
+Local demo users (created only by the `seed` command): `member@gym.kz` / `member123`, `trainer@gym.kz` / `trainer123`, `admin@gym.kz` / `admin123`. **Never use these demo passwords on a public deployment.** Change them for any non-local use.
+
+## Verify before pushing / defense
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py test bookings --noinput
+cd ..\frontend
+npm run build
+```
+
+See [`docs/FINAL_EXAM_DEMO_RUNBOOK.md`](docs/FINAL_EXAM_DEMO_RUNBOOK.md), [`docs/FINAL_EXAM_AUDIT.md`](docs/FINAL_EXAM_AUDIT.md), diagrams in [`docs/`](docs/) and [`AI_USAGE.md`](AI_USAGE.md).
+
+## Architecture and limitations
+
+Angular sends authenticated HTTP requests to Django REST API; Django validates the token and role and reads/writes the SQLite database. Role-based authorization is enforced **server-side**. The Search endpoint queries 3 distinct models safely via ORM. Only admins may modify News. Passwords are hashed by Django's authentication system.
+
+This is an **educational MVP**, not a production-ready commercial gym platform. Real payment processing is not integrated. Fitness plans are rule-based; external AI chat/report calls depend on provider availability. QR scanning has browser and check-in-window restrictions. Live CI/test status must be checked on GitHub before claiming all tests pass. Never commit `.env`, real API keys, database files, or uploaded private media.

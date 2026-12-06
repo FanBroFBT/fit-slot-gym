@@ -1,13 +1,14 @@
+import { I18nService } from '../core/i18n.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { LeaveRequest, NewTrainer } from '../core/models';
 
 @Component({selector:'app-admin-trainers',imports:[FormsModule],template:`
-  <header class="card"><h1>Trainer management</h1><p class="muted">Create trainer accounts and review vacation / sick-leave requests.</p></header>
+  <header class="card"><h1>{{i18n.t('Trainer management')}}</h1><p class="muted">Create trainer accounts and review vacation / sick-leave requests.</p></header>
   <div class="grid grid-2 mt">
     <section class="card">
-      <h2>Add trainer account</h2>
+      <h2>{{i18n.t('Add trainer account')}}</h2>
       <p class="muted">Only admins can create trainer accounts. Use a strong unique password.</p>
       <div class="fs-fields">
         <label>Full name<input [(ngModel)]="draft.full_name" maxlength="100"/></label>
@@ -25,7 +26,7 @@ import { LeaveRequest, NewTrainer } from '../core/models';
       <button class="btn btn-primary mt" [disabled]="creating()" (click)="createTrainer()">{{creating()?'Creating…':'Create trainer'}}</button>
     </section>
     <section class="card">
-      <h2>Leave requests</h2>
+      <h2>{{i18n.t('Leave requests')}}</h2>
       <div class="row"><button class="chip" [class.on]="leaveStatus()===''" (click)="setStatus('')">All</button>
         <button class="chip" [class.on]="leaveStatus()==='pending'" (click)="setStatus('pending')">Pending</button>
         <button class="chip" [class.on]="leaveStatus()==='approved'" (click)="setStatus('approved')">Approved</button>
@@ -51,6 +52,7 @@ import { LeaveRequest, NewTrainer } from '../core/models';
 .fs-request>*:first-child{flex:1;min-width:175px}.fs-requests{margin-top:15px}.fs-request p{margin:4px 0;font-size:.85rem}
 @media(max-width:600px){.fs-fields{grid-template-columns:1fr}.fs-fields .wide{grid-column:auto}}`})
 export class AdminTrainersComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private api=inject(ApiService);
   draft:NewTrainer={email:'',password:'',full_name:'',specialization:'',phone:'',working_hours:'09:00-18:00',bio:'',photo:'',experience_years:0};
   creating=signal(false);createError=signal('');createMessage=signal('');

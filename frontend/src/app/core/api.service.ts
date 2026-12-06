@@ -1,3 +1,4 @@
+import type { CatalogSearchResults, GymNews, NewsPayload } from './final-exam.models';
 import type { Certificate } from './models';
 import type { AvailabilitySlot, AvailabilitySummary, LeaveRequest, NewTrainer } from './models';
 import type { Exercise, FitnessPlan, FitnessGoal, WeeklyReport, WaitlistEntry, TrainerSession, TimeOff, BookingPass, CheckinResult } from './week14.models';
@@ -12,6 +13,16 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+  catalogSearch(query: string): Observable<CatalogSearchResults> {
+    return this.http.get<CatalogSearchResults>(`${this.base}/search/`, {params: {q: query}});
+  }
+  news(): Observable<GymNews[]> { return this.http.get<GymNews[]>(`${this.base}/news/`); }
+  adminNews(): Observable<GymNews[]> { return this.http.get<GymNews[]>(`${this.base}/admin/news/`); }
+  adminAddNews(body: NewsPayload): Observable<GymNews> { return this.http.post<GymNews>(`${this.base}/admin/news/`, body); }
+  adminEditNews(id: number, body: NewsPayload): Observable<GymNews> {
+    return this.http.patch<GymNews>(`${this.base}/admin/news/${id}/`, body);
+  }
+  adminDeleteNews(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/admin/news/${id}/`); }
   private http = inject(HttpClient);
   private base = '/api';
   login(email: string, password: string): Observable<AuthInfo> { return this.http.post<AuthInfo>(`${this.base}/login/`, { email, password }); }

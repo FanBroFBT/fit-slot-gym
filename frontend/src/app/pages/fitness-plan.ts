@@ -1,3 +1,4 @@
+import { I18nService } from '../core/i18n.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
@@ -5,17 +6,17 @@ import { FitnessGoal, FitnessPlan, WeeklyReport } from '../core/week14.models';
 
 @Component({
   selector:'app-fitness-plan',imports:[FormsModule],template:`
-    <section class="w14-hero fs-enter"><div><span class="w14-kicker">AI FITNESS · WEEK 14</span><h1>My Fitness Plan<span class="accent">.</span></h1>
+    <section class="w14-hero fs-enter"><div><span class="w14-kicker">AI FITNESS · WEEK 14</span><h1>{{i18n.t('My Fitness Plan')}}<span class="accent">.</span></h1>
       <p>Choose your goal and get a practical weekly workout routine. Review your real attendance every week.</p></div>
       <img src="/mascot/fitslot-coach.webp" width="135" height="135" alt="FitSlot tiger coach" loading="lazy" /></section>
     <div class="grid grid-2 mt">
-      <section class="card"><h2>Create your plan</h2><p>Select a goal that fits you.</p>
-        <div class="w14-goals">@for(g of goals;track g.value){<button type="button" class="chip" [class.on]="goal===g.value" (click)="goal=g.value">{{g.icon}} {{g.label}}</button>}</div>
+      <section class="card"><h2>{{i18n.t('Create your plan')}}</h2><p>Select a goal that fits you.</p>
+        <div class="w14-goals">@for(g of goals;track g.value){<button type="button" class="chip" [class.on]="goal===g.value" (click)="goal=g.value">{{g.icon}} {{i18n.t(g.label)}}</button>}</div>
         <label>Training days each week<select [(ngModel)]="days"><option [ngValue]="2">2 days</option><option [ngValue]="3">3 days</option><option [ngValue]="4">4 days</option><option [ngValue]="5">5 days</option></select></label>
         <button class="btn btn-primary mt" [disabled]="busy()" (click)="create()">{{busy()?'Generating…':'Generate My Plan ✦'}}</button>
         @if(error()){<p class="w14-error">{{error()}}</p>}
       </section>
-      <section class="card"><div class="row between"><h2>Weekly Performance</h2><span class="w14-kicker">LAST 7 DAYS</span></div>
+      <section class="card"><div class="row between"><h2>{{i18n.t('Weekly Performance')}}</h2><span class="w14-kicker">LAST 7 DAYS</span></div>
         <p>Only verified check-ins count as attendance.</p>
         <div class="w14-report-row"><div><b>{{report()?.sessions_scheduled_in_past??'—'}}</b><small>Past bookings</small></div><div><b>{{report()?.checked_in??'—'}}</b><small>Verified check-ins</small></div><div><b>{{report()?.completed_status??'—'}}</b><small>Marked complete</small></div></div>
         <button class="btn" [disabled]="reportBusy()" (click)="loadReport(true)">{{reportBusy()?'Loading…':'✦ Generate AI Weekly Report'}}</button>
@@ -42,6 +43,7 @@ import { FitnessGoal, FitnessPlan, WeeklyReport } from '../core/week14.models';
   `
 })
 export class FitnessPlanComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private api=inject(ApiService);
   goal:FitnessGoal='fitness';days=3;
   goals:{value:FitnessGoal;label:string;icon:string}[]=[{value:'muscle',label:'Build muscle',icon:'💪'},{value:'weight',label:'Lose weight',icon:'⚡'},{value:'fitness',label:'Stay fit',icon:'♥'}];

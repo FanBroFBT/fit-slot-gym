@@ -96,3 +96,6 @@ class Command(BaseCommand):
             created += 1
             
         self.stdout.write(self.style.SUCCESS("Seeded with photos! Accounts: admin@gym.kz / admin123 and member@gym.kz / member123, trainer@gym.kz / trainer123"))
+        # Final-exam content used by the News and global search demos.
+        from django.core.management import call_command
+        call_command('seed_final_news')
