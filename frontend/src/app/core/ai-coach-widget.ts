@@ -153,8 +153,8 @@ export class AICoachWidgetComponent {
 
   mascotAvatar(): string {
     return this.themeSvc.current() === 'neon'
-      ? '/mascot/fitslot-coach-neon.webp'
-      : '/mascot/fitslot-coach.webp';
+      ? 'mascot/fitslot-coach-neon.webp'
+      : 'mascot/fitslot-coach.webp';
   }
 
   helloTitle(): string {

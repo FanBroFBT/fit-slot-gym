@@ -25,7 +25,7 @@ import { Booking, MyStats, Trainer } from '../core/models';
       </div>
       <div class="home-art" aria-hidden="true">
         <span class="art-orbit orbit-a"></span><span class="art-orbit orbit-b"></span>
-        <img [src]="theme.current() === 'neon' ? '/mascot/fitslot-neon.webp' : '/mascot/fitslot-default.webp'"
+        <img [src]="theme.current() === 'neon' ? 'mascot/fitslot-neon.webp' : 'mascot/fitslot-default.webp'"
           alt="" width="270" height="360" fetchpriority="high" />
         <div class="art-tag">✦ TRAIN SMARTER</div>
       </div>
@@ -75,7 +75,7 @@ import { Booking, MyStats, Trainer } from '../core/models';
       <section class="card coach-panel">
         <span class="home-kicker">MEET YOUR COACH</span>
         <div class="coach-promo"><div><h2>{{coachTitle()}}</h2><p>{{coachText()}}</p><button class="btn btn-primary" (click)="coach.open()">✦ {{i18n.t('AI Fitness Coach')}} ↗</button></div>
-          <img [src]="theme.current() === 'neon' ? '/mascot/fitslot-coach-neon.webp' : '/mascot/fitslot-coach.webp'" alt="" width="142" height="142" loading="lazy" />
+          <img [src]="theme.current() === 'neon' ? 'mascot/fitslot-coach-neon.webp' : 'mascot/fitslot-coach.webp'" alt="" width="142" height="142" loading="lazy" />
         </div>
       </section>
     </div>

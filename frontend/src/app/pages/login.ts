@@ -21,7 +21,7 @@ import { ThemeService } from '../core/theme.service';
       </div>
       <div class="login-mascot-wrap">
         <div class="login-mascot-orbit" aria-hidden="true"></div>
-        <img [src]="themeSvc.current() === 'neon' ? '/mascot/fitslot-neon.webp' : '/mascot/fitslot-default.webp'"
+        <img [src]="themeSvc.current() === 'neon' ? 'mascot/fitslot-neon.webp' : 'mascot/fitslot-default.webp'"
           alt="FitSlot tiger mascot wearing a training outfit" width="380" height="507" fetchpriority="high" />
         <div class="login-mascot-hello"><strong>Meet our mascot!</strong><span>Your friendly workout companion.</span></div>
       </div>

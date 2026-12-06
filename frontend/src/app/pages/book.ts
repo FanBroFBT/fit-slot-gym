@@ -30,7 +30,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
       </div>
     </div>
     <div class="brand-hero-media">
-      <img [src]="themeSvc.current() === 'neon' ? '/mascot/fitslot-neon.webp' : '/mascot/fitslot-default.webp'"
+      <img [src]="themeSvc.current() === 'neon' ? 'mascot/fitslot-neon.webp' : 'mascot/fitslot-default.webp'"
            alt="FitSlot tiger mascot ready for training" width="255" height="341" />
     </div>
   </section>
@@ -52,7 +52,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
   @if (result(); as r) {
     <section class="card fs-booking-success" role="status" aria-live="polite">
       <div class="fs-success-glow" aria-hidden="true"></div>
-      <img class="fs-success-mascot" [src]="themeSvc.current() === 'neon' ? '/mascot/fitslot-neon.webp' : '/mascot/fitslot-default.webp'"
+      <img class="fs-success-mascot" [src]="themeSvc.current() === 'neon' ? 'mascot/fitslot-neon.webp' : 'mascot/fitslot-default.webp'"
         alt="FitSlot mascot celebrating your booking" width="160" height="214" />
       <span class="fs-success-mark">✓</span>
       <h1>{{successTitle()}}</h1><p>{{successSubtitle()}}</p>

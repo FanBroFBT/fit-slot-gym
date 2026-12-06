@@ -8,7 +8,7 @@ import { FitnessGoal, FitnessPlan, WeeklyReport } from '../core/week14.models';
   selector:'app-fitness-plan',imports:[FormsModule],template:`
     <section class="w14-hero fs-enter"><div><span class="w14-kicker">AI FITNESS · WEEK 14</span><h1>{{i18n.t('My Fitness Plan')}}<span class="accent">.</span></h1>
       <p>Choose your goal and get a practical weekly workout routine. Review your real attendance every week.</p></div>
-      <img src="/mascot/fitslot-coach.webp" width="135" height="135" alt="FitSlot tiger coach" loading="lazy" /></section>
+      <img src="mascot/fitslot-coach.webp" width="135" height="135" alt="FitSlot tiger coach" loading="lazy" /></section>
     <div class="grid grid-2 mt">
       <section class="card"><h2>{{i18n.t('Create your plan')}}</h2><p>Select a goal that fits you.</p>
         <div class="w14-goals">@for(g of goals;track g.value){<button type="button" class="chip" [class.on]="goal===g.value" (click)="goal=g.value">{{g.icon}} {{i18n.t(g.label)}}</button>}</div>
