@@ -23,10 +23,11 @@ ALLOWED_HOSTS = [x.strip() for x in os.environ.get('ALLOWED_HOSTS', 'localhost,1
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "rest_framework", "rest_framework.authtoken", "bookings",
+    "rest_framework", "rest_framework.authtoken", "corsheaders", "bookings",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -58,3 +59,4 @@ REST_FRAMEWORK = {
 # Locally uploaded trainer certificate files (dev only).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+CORS_ALLOWED_ORIGINS = [x.strip() for x in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:4200').split(',') if x.strip()]
